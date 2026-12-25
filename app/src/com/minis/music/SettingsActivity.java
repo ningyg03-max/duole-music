@@ -46,6 +46,7 @@ public class SettingsActivity extends Activity {
         dirsHint = (TextView) findViewById(R.id.setDirsHint);
         about = (TextView) findViewById(R.id.setAbout);
         dirList = (LinearLayout) findViewById(R.id.setDirList);
+        styleSchemeACards();
 
         findViewById(R.id.setBack).setOnClickListener(new View.OnClickListener() {
             @Override
@@ -549,4 +550,34 @@ public class SettingsActivity extends Activity {
         }
         return false;
     }
+
+    @Override
+    public void finish() {
+        super.finish();
+        overridePendingTransition(R.anim.slide_in_left, R.anim.slide_out_right);
+    }
+
+
+    /** 方案 A：设置项使用渐变圆角卡片，而不是散落的纯文本行。 */
+    private void styleSchemeACards() {
+        int[] cards = {R.id.setStats, R.id.setStorageRow, R.id.setLoudnessRow,
+                R.id.setBackupRow, R.id.setExportLog, R.id.setRescan, R.id.setAbout};
+        for (int id : cards) {
+            View v = findViewById(id);
+            if (v != null) v.setBackgroundResource(R.drawable.bg_card);
+        }
+        View compat = findViewById(R.id.setCompat);
+        if (compat != null && compat.getParent() instanceof View) {
+            ((View) compat.getParent()).setBackgroundResource(R.drawable.bg_card);
+        }
+        View change = findViewById(R.id.setChangeDir);
+        if (change != null) {
+            change.setBackgroundResource(R.drawable.bg_action_pill);
+            int px = Math.round(12 * getResources().getDisplayMetrics().density);
+            change.setPadding(px, change.getPaddingTop(), px, change.getPaddingBottom());
+        }
+        View back = findViewById(R.id.setBack);
+        if (back != null) back.setBackgroundResource(R.drawable.bg_action_pill);
+    }
+
 }

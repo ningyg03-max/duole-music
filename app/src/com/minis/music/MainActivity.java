@@ -2,17 +2,13 @@ package com.minis.music;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.ComponentName;
-import android.content.Context;
 import android.content.Intent;
-import android.content.ServiceConnection;
 import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
-import android.os.IBinder;
 import android.provider.Settings;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -34,12 +30,15 @@ import android.widget.Toast;
 import com.minis.music.data.Album;
 import com.minis.music.data.Artist;
 import com.minis.music.data.Library;
+import com.minis.music.data.LibraryScanController;
+import com.minis.music.data.MusicRepository;
 import com.minis.music.data.Playlist;
 import com.minis.music.data.PlaylistStore;
 import com.minis.music.data.Scanner;
 import com.minis.music.data.Prefs;
 import com.minis.music.data.SafStore;
 import com.minis.music.data.Track;
+import com.minis.music.play.PlaybackConnection;
 import com.minis.music.play.PlayerService;
 import com.minis.music.play.Queue;
 import com.minis.music.ui.AlbumAdapter;
@@ -56,13 +55,14 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import com.minis.music.ui.TrackAdapter;
 import com.minis.music.ui.TrackRecyclerAdapter;
+import com.minis.music.util.AppExecutors;
 import com.minis.music.util.CoverStore;
 
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-public class MainActivity extends Activity implements PlayerService.Listener {
+public class MainActivity extends Activity implements PlayerService.Listener, MusicRepository.Listener {
 
     private static final int TAB_LIBRARY = 0, TAB_SONGS = 1, TAB_ALBUMS = 2,
             TAB_ARTISTS = 3, TAB_ANALYTICS = 4;
@@ -82,6 +82,11 @@ public class MainActivity extends Activity implements PlayerService.Listener {
     private TextView miniTitle, miniArtist, miniPlay, miniPrev, miniNext;
     private CoverView miniCover;
     private LinearLayout analyticsBody;
+    private TextView listenContinueTitle, listenContinueSub;
+    private com.minis.music.ui.CoverView listenContinueCover;
+    private LinearLayout listenRecentRow;
+    private Track listenContinueTrack;
+    private com.minis.music.data.LastPlay listenLastPlay;
     private int analyticsRange = com.minis.music.data.Analytics.RANGE_WEEK;
     private EditText searchSongs, searchAlbums, searchArtists;
     private TextView rangeWeek, rangeMonth, rangeAll;
@@ -89,7 +94,9 @@ public class MainActivity extends Activity implements PlayerService.Listener {
     private List<Album> currentAlbums;
     private List<Artist> currentArtists;
 
-    private final Library library = new Library();
+    private MusicRepository repository;
+    private Library library;
+    private LibraryScanController scanController;
     private TrackAdapter detailAdapter;
     private AlbumAdapter albumAdapter;
     private ArtistAdapter artistAdapter;
@@ -103,19 +110,21 @@ public class MainActivity extends Activity implements PlayerService.Listener {
     private TextView plEmpty;
     private boolean plOpen = false;
 
-    private final PlaylistStore playlists = new PlaylistStore();
+    private PlaylistStore playlists;
     private Playlist currentPlaylist;
 
     private View pageQueue;
+    private View onlineGuide;
 
     private TrackRecyclerAdapter queueRvAdapter;
     private TextView queueEmpty;
     private boolean queueOpen = false;
 
     private PlayerService svc;
-    private boolean bound = false;
+    private PlaybackConnection connection;
     private boolean scanning = false;
     private boolean scannedOnce = false;
+    private boolean pendingRepositoryRefresh = false;
 
     // 详情页状态
     private boolean detailShowing = false;
@@ -124,6 +133,12 @@ public class MainActivity extends Activity implements PlayerService.Listener {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        repository = MusicApplication.repository(this);
+        library = repository.library();
+        playlists = repository.playlists();
+        scanController = repository.scanner();
+        connection = new PlaybackConnection(this);
+        repository.addListener(this);
         com.minis.music.util.CrashLog.install(this);
         setContentView(R.layout.activity_main);
 
@@ -132,34 +147,44 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         com.minis.music.util.EdgeToEdge.padTop(this, findViewById(R.id.rootColumn));
         com.minis.music.util.EdgeToEdge.padBottom(this, findViewById(R.id.tabBar));
         bindViews();
-        installLoudnessHolder();
         installBootGate();
         buildTabs();
         wireLibraryPage();
         wireSongsPage();
         wireAlbumsPage();
         wireArtistsPage();
-        wireAnalyticsPage();
+        wireListenPage();
         wireMiniBar();
         wirePermission();
 
-        // 只 bind，不 start。
-        // 服务声明了 foregroundServiceType="mediaPlayback"，
-        // 用 startService() 启动后 5 秒内不调 startForeground() 就会被
-        // Android 14 直接杀掉（ForegroundServiceDidNotStartInTimeException）——
-        // 冷启动时还没开始播，一定是这个结果，然后 svc 永远为 null，点击全无反应。
-        // BIND_AUTO_CREATE 会自动创建服务，且绑定服务不受该时限约束。
-        Intent it = new Intent(this, PlayerService.class);
-        boolean bound = false;
-        try {
-            bound = bindService(it, conn, Context.BIND_AUTO_CREATE);
-        } catch (Throwable e) {
-            com.minis.music.util.CrashLog.log("UI", "bindService 抛异常: " + e);
-        }
-        com.minis.music.util.CrashLog.log("UI", "bindService 返回 " + bound);
+        // 只 bind，不 start：BIND_AUTO_CREATE 创建的绑定服务不受
+        // startForeground 5 秒时限约束；连接和待执行命令统一交给 PlaybackConnection。
+        connection.start(new PlaybackConnection.Listener() {
+            @Override
+            public void onConnected(PlayerService service) {
+                svc = service;
+                svc.addListener(MainActivity.this);
+                nowPlaying.bind(svc);
+                bootGate.serviceReady();
+                if (svc.current() != null) {
+                    onTrackChanged(svc.current());
+                    onPlayStateChanged(svc.isPlaying());
+                }
+            }
 
-        playlists.load(this);
+            @Override
+            public void onDisconnected() {
+                svc = null;
+                bootGate.resetService();
+            }
+        });
+
         refreshPlaylists();
+        if (!library.tracks.isEmpty()) {
+            scannedOnce = true;
+            refreshLibraryUi();
+            bootGate.libraryReady();
+        }
         refreshPermissionState();
         askNotificationPermission();
     }
@@ -181,37 +206,6 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                 com.minis.music.util.CrashLog.log("Restore", "曲库+服务都就绪，补齐队列");
                 svc.patchQueue(library);
                 if (svc.current() != null) onTrackChanged(svc.current());
-            }
-        });
-    }
-
-    /**
-     * 把曲库接到响度分析器上。
-     *
-     * 分析器跑在后台线程，它需要「按路径找到 Track 对象」和「算完存回缓存」。
-     * 这两件事只有 MainActivity 知道怎么做（它持有 library 和 Context），
-     * 但分析器不该反向依赖 Activity —— 所以用接口注入。
-     */
-    private void installLoudnessHolder() {
-        com.minis.music.data.Loudness.setHolder(new com.minis.music.data.Loudness.Holder() {
-            @Override
-            public Track find(Context c, String path) {
-                try {
-                    for (Track t : library.tracks) {
-                        if (t.path.equals(path)) return t;
-                    }
-                } catch (Throwable ignored) {
-                    // 扫描期间列表可能正在被改写，跳过这次，下次播放再试
-                }
-                return null;
-            }
-
-            @Override
-            public void persist(Context c) {
-                try {
-                    com.minis.music.data.TrackIndex.save(c, library.tracks);
-                } catch (Throwable ignored) {
-                }
             }
         });
     }
@@ -257,10 +251,10 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         miniNext = (TextView) findViewById(R.id.miniNext);
         miniCover = (CoverView) findViewById(R.id.miniCover);
 
-        analyticsBody = (LinearLayout) findViewById(R.id.analyticsBody);
-        rangeWeek = (TextView) findViewById(R.id.rangeWeek);
-        rangeMonth = (TextView) findViewById(R.id.rangeMonth);
-        rangeAll = (TextView) findViewById(R.id.rangeAll);
+        listenContinueTitle = (TextView) findViewById(R.id.listenContinueTitle);
+        listenContinueSub = (TextView) findViewById(R.id.listenContinueSub);
+        listenContinueCover = (com.minis.music.ui.CoverView) findViewById(R.id.listenContinueCover);
+        listenRecentRow = (LinearLayout) findViewById(R.id.listenRecentRow);
         searchSongs = (EditText) findViewById(R.id.searchSongs);
         searchAlbums = (EditText) findViewById(R.id.searchAlbums);
         searchArtists = (EditText) findViewById(R.id.searchArtists);
@@ -278,6 +272,12 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         // edge-to-edge 下要自己避开状态栏
         com.minis.music.util.EdgeToEdge.padTop(this, pageQueue);
         wireQueuePage();
+        onlineGuide = findViewById(R.id.onlineRoot);
+        if (onlineGuide != null) {
+            com.minis.music.util.EdgeToEdge.padTop(this, onlineGuide);
+            com.minis.music.util.EdgeToEdge.padBottom(this, onlineGuide);
+            wireOnlineGuide();
+        }
         nowPlaying = (NowPlayingView) findViewById(R.id.nowPlaying);
         nowPlaying.setHost(new NowPlayingView.Host() {
             @Override
@@ -304,8 +304,8 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         tabBar = new TabBar(this,
                 new int[]{R.drawable.ic_tab_library, R.drawable.ic_tab_songs,
                         R.drawable.ic_tab_albums, R.drawable.ic_tab_artists,
-                        R.drawable.ic_tab_analytics},
-                new String[]{"资料库", "歌曲", "专辑", "艺人", "分析"});
+                        R.drawable.ic_tab_listen},
+                new String[]{"资料库", "歌曲", "专辑", "艺人", "聆听"});
         bar.addView(tabBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         tabBar.setOnTabSelected(new TabBar.OnTabSelected() {
@@ -339,7 +339,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         }
         tabBar.setSelectedSilently(index);
         resetHeaderOf(index);
-        if (index == TAB_ANALYTICS) refreshAnalytics();
+        if (index == TAB_ANALYTICS) refreshListen();
     }
 
     /**
@@ -396,6 +396,13 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                 fixUnknownDialog();
             }
         });
+        findViewById(R.id.btnOnlineMusic).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                com.minis.music.util.CrashLog.log("Online", "card click");
+                open24BitOnline();
+            }
+        });
         findViewById(R.id.btnShuffleAll).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -435,8 +442,8 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         row.removeAllViews();
         List<Album> recent = library.recentAlbums(10);
         float d = getResources().getDisplayMetrics().density;
-        int cardW = Math.round(140 * d);
-        int coverH = cardW;
+        int cardW = Math.round(146 * d);
+        int coverH = Math.round(113 * d);
         for (final Album a : recent) {
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
@@ -451,7 +458,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
 
             TextView name = new TextView(this);
             name.setText(a.name);
-            name.setTextSize(13f);
+            name.setTextSize(12f);
             name.setTextColor(getColor(R.color.text_primary));
             name.setMaxLines(1);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -463,7 +470,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
 
             TextView artist = new TextView(this);
             artist.setText(a.artist);
-            artist.setTextSize(11f);
+            artist.setTextSize(10f);
             artist.setTextColor(getColor(R.color.text_secondary));
             artist.setMaxLines(1);
             artist.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -526,37 +533,31 @@ public class MainActivity extends Activity implements PlayerService.Listener {
     }
 
     private void withSvc(final SvcTask task) {
-        if (svc == null) {
-            com.minis.music.util.CrashLog.log("UI", "withSvc: svc == null，尝试重绑");
-            ensureService();
+        if (svc != null) {
+            try {
+                task.run(svc);
+            } catch (Throwable e) {
+                com.minis.music.util.CrashLog.soft("withSvc", e);
+                toast("播放服务连接异常，正在重连");
+                svc = null;
+                connection.ensureBound();
+            }
             return;
         }
-        try {
-            task.run(svc);
-        } catch (Throwable e) {
-            // 闪退的主要来源：服务途中断开导致的各种 NPE / IllegalState
-            com.minis.music.util.CrashLog.soft("withSvc", e);
-            try {
-                toast("播放服务连接异常，已自动重连");
-                ensureService();
-            } catch (Throwable ignored) {}
-        }
+        // 连接尚未完成：命令排队，PlaybackConnection 在 onServiceConnected 后立即执行。
+        connection.run(new PlaybackConnection.Task() {
+            @Override
+            public void run(PlayerService service) throws Exception {
+                task.run(service);
+            }
+        });
+        toast("播放服务启动中，操作已排队");
     }
 
-    /**
-     * 确保播放服务已绑定。没绑上就提示并重试 —— 静默 return 会让用户
-     * 以为"点了没反应"，根本无从排查。
-     */
+    /** 确保播放服务已绑定；连接过程由 PlaybackConnection 统一处理。 */
     private boolean ensureService() {
         if (svc != null) return true;
-        com.minis.music.util.CrashLog.log("UI", "ensureService: svc == null，尝试重新绑定");
-        try {
-            bindService(new Intent(this, PlayerService.class), conn,
-                    Context.BIND_AUTO_CREATE);
-        } catch (Throwable e) {
-            com.minis.music.util.CrashLog.log("UI", "rebind 失败: " + e);
-        }
-        toast("播放服务正在启动，请再点一次");
+        connection.ensureBound();
         return false;
     }
 
@@ -590,12 +591,16 @@ public class MainActivity extends Activity implements PlayerService.Listener {
             playAll.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (svc == null) return;
-                    List<Track> shown = songRvAdapter.items();
+                    final List<Track> shown = songRvAdapter.items();
                     if (shown.isEmpty()) return;
-                    svc.setShuffle(false);
-                    svc.setQueue(shown, 0);
-                    svc.playIndex(0);
+                    withSvc(new SvcTask() {
+                        @Override
+                        public void run(PlayerService s) {
+                            s.setShuffle(false);
+                            s.setQueue(shown, 0);
+                            s.playIndex(0);
+                        }
+                    });
                 }
             });
         }
@@ -604,14 +609,18 @@ public class MainActivity extends Activity implements PlayerService.Listener {
             shuffleSongs.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (svc == null) return;
-                    List<Track> shown = songRvAdapter.items();
+                    final List<Track> shown = songRvAdapter.items();
                     if (shown.isEmpty()) return;
                     // 起点也要随机：applyShuffle 会把 startIndex 那首固定在第一位，
                     // 传 0 的话"随机播放"永远从列表第一首开始（用户能听出来）
-                    int start = shuffleStart(shown.size());
-                    svc.setQueueKeepShuffle(shown, start);
-                    svc.playIndex(0);
+                    final int start = shuffleStart(shown.size());
+                    withSvc(new SvcTask() {
+                        @Override
+                        public void run(PlayerService s) {
+                            s.setQueueKeepShuffle(shown, start);
+                            s.playIndex(0);
+                        }
+                    });
                 }
             });
         }
@@ -619,15 +628,20 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         songRvAdapter.setOnTrackClick(new TrackRecyclerAdapter.OnTrackClick() {
             @Override
             public void onClick(Track t, int position) {
-                if (!ensureService()) return;
                 // ★ 队列必须用「列表当前显示的那份」。
                 //   搜索过滤后 position 是过滤后的下标，
                 //   而 library.tracks 是完整列表 —— 直接套用会播错歌。
-                java.util.List<Track> shown = songRvAdapter.items();
-                if (shown.isEmpty()) return;
-                svc.setShuffle(false);
-                svc.setQueue(shown, position);
-                svc.playIndex(position);
+                final java.util.List<Track> shown = songRvAdapter.items();
+                final int playAt = position;
+                if (shown.isEmpty() || playAt < 0 || playAt >= shown.size()) return;
+                withSvc(new SvcTask() {
+                    @Override
+                    public void run(PlayerService s) {
+                        s.setShuffle(false);
+                        s.setQueue(shown, playAt);
+                        s.playIndex(playAt);
+                    }
+                });
             }
 
             @Override
@@ -673,64 +687,86 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         });
     }
 
-    // ------------------------------------------------------------ 分析页
-    /**
-     * 分析页接线。
-     *
-     * 全部本地统计：读 listen_log.json → 算报表 → 画出来。
-     * 不联网、不调 AI，所以没网也能用，也不会有隐私顾虑。
-     */
-    private void wireAnalyticsPage() {
-        View.OnClickListener rangeClick = new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                if (v == rangeWeek) analyticsRange = com.minis.music.data.Analytics.RANGE_WEEK;
-                else if (v == rangeMonth) analyticsRange = com.minis.music.data.Analytics.RANGE_MONTH;
-                else analyticsRange = com.minis.music.data.Analytics.RANGE_ALL;
-                refreshAnalytics();
-            }
-        };
-        if (rangeWeek != null) rangeWeek.setOnClickListener(rangeClick);
-        if (rangeMonth != null) rangeMonth.setOnClickListener(rangeClick);
-        if (rangeAll != null) rangeAll.setOnClickListener(rangeClick);
+    // ------------------------------------------------------------ 聆听 / Mix
+    private void wireListenPage() {
+        View c = findViewById(R.id.listenContinueCard);
+        if (c != null) c.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ continueListening(); }});
+        bindMix(R.id.listenMixFrequent, 0);
+        bindMix(R.id.listenMixNew, 1);
+        bindMix(R.id.listenMixLossless, 2);
+        bindMix(R.id.listenMixRandom, 3);
     }
 
-    /** 重算并重绘分析页 */
-    private void refreshAnalytics() {
-        if (analyticsBody == null) return;
+    private void bindMix(int id, final int kind) {
+        View v = findViewById(id);
+        if (v != null) v.setOnClickListener(new View.OnClickListener(){ public void onClick(View x){ playMix(kind); }});
+    }
 
-        // 范围按钮的选中态
-        int accent = getColor(R.color.accent);
-        int dim = getColor(R.color.text_secondary);
-        if (rangeWeek != null) rangeWeek.setTextColor(analyticsRange == 0 ? accent : dim);
-        if (rangeMonth != null) rangeMonth.setTextColor(analyticsRange == 1 ? accent : dim);
-        if (rangeAll != null) rangeAll.setTextColor(analyticsRange == 2 ? accent : dim);
+    private void continueListening() {
+        if (svc == null || listenContinueTrack == null) { toast("还没有上次播放记录"); return; }
+        int idx = library.tracks.indexOf(listenContinueTrack);
+        if (idx < 0) { toast("上次播放的歌曲已不在曲库中"); return; }
+        svc.setShuffle(false);
+        svc.setQueue(library.tracks, idx);
+        svc.playIndex(idx);
+        if (listenLastPlay != null && listenLastPlay.positionMs > 0) svc.seekTo(listenLastPlay.positionMs);
+    }
 
-        try {
-            List<com.minis.music.data.ListenLog.Event> events =
-                    com.minis.music.data.ListenLog.load(this);
-            com.minis.music.data.Analytics.Report r =
-                    com.minis.music.data.Analytics.build(events, library.tracks,
-                            analyticsRange, System.currentTimeMillis());
+    private void playMix(int kind) {
+        if (svc == null || library.tracks.isEmpty()) { toast("曲库里还没有歌曲"); return; }
+        List<Track> list = new ArrayList<Track>(library.tracks);
+        if (kind == 0) java.util.Collections.sort(list, new java.util.Comparator<Track>(){ public int compare(Track a, Track b){ int c=Integer.compare(b.playCount,a.playCount); return c!=0?c:Long.compare(b.lastPlayedAt,a.lastPlayedAt); }});
+        else if (kind == 1) java.util.Collections.sort(list, new java.util.Comparator<Track>(){ public int compare(Track a, Track b){ return Long.compare(b.mtime,a.mtime); }});
+        else if (kind == 2) {
+            List<Track> ll = new ArrayList<Track>();
+            for (Track t : list) { String p=t.path.toLowerCase(java.util.Locale.US); if (p.endsWith(".flac")||p.endsWith(".wav")||p.endsWith(".aiff")||p.endsWith(".aif")||p.endsWith(".ape")||p.endsWith(".wv")) ll.add(t); }
+            list = ll;
+        } else java.util.Collections.shuffle(list, new java.util.Random());
+        if (list.isEmpty()) { toast("这一类暂时没有歌曲"); return; }
+        int limit = Math.min(list.size(), kind == 0 ? 30 : (kind == 1 ? 20 : list.size()));
+        list = new ArrayList<Track>(list.subList(0, limit));
+        if (kind == 3) { svc.setQueueKeepShuffle(list, new java.util.Random().nextInt(list.size())); svc.playIndex(0); }
+        else { svc.setShuffle(false); svc.setQueue(list, 0); svc.playIndex(0); }
+        toast("已开始播放 Mix");
+    }
 
-            com.minis.music.ui.AnalyticsPage.render(this, analyticsBody, r,
-                    new com.minis.music.ui.AnalyticsPage.Host() {
-                        @Override
-                        public void playTrack(Track t) {
-                            if (t == null || svc == null) return;
-                            svc.setShuffle(false);
-                            svc.setQueue(java.util.Collections.singletonList(t), 0);
-                            svc.playIndex(0);
-                        }
-
-                        @Override
-                        public void longPressTrack(Track t) {
-                            showTrackMenu(t);
-                        }
-                    });
-        } catch (Throwable e) {
-            com.minis.music.util.CrashLog.soft("refreshAnalytics", e);
+    private void refreshListen() {
+        if (listenContinueTitle == null) return;
+        listenLastPlay = com.minis.music.data.LastPlay.load(this);
+        listenContinueTrack = null;
+        if (listenLastPlay != null) for (Track t : library.tracks) if (t.path.equals(listenLastPlay.path)) { listenContinueTrack = t; break; }
+        if (listenContinueTrack == null) {
+            listenContinueTitle.setText("还没有播放记录"); listenContinueSub.setText("从下面选一个 Mix 开始聆听"); listenContinueCover.setBitmap(null);
+        } else {
+            Track t = listenContinueTrack;
+            listenContinueTitle.setText(t.displayTitle());
+            listenContinueSub.setText(t.displayArtist() + " · " + Track.formatDuration(listenLastPlay.positionMs) + " / " + Track.formatDuration(t.durationMs));
+            listenContinueCover.setBitmap(null);
+            if (t.hasCover()) com.minis.music.util.CoverStore.load(this, t, Math.round(66*getResources().getDisplayMetrics().density), new com.minis.music.util.CoverStore.Cb(){ public void onCover(Bitmap bmp){ listenContinueCover.setBitmap(bmp); }});
         }
+        int frequent=0, ll=0;
+        for (Track t : library.tracks) { if (t.playCount>0) frequent++; String p=t.path.toLowerCase(java.util.Locale.US); if (p.endsWith(".flac")||p.endsWith(".wav")||p.endsWith(".aiff")||p.endsWith(".ape")) ll++; }
+        ((TextView)findViewById(R.id.listenMixFrequentMeta)).setText(Math.max(frequent,1)+" 首常听歌曲");
+        ((TextView)findViewById(R.id.listenMixNewMeta)).setText(Math.min(library.tracks.size(),20)+" 首最近入库");
+        ((TextView)findViewById(R.id.listenMixLosslessMeta)).setText(ll+" 首无损音频");
+        if (listenRecentRow == null) return;
+        listenRecentRow.removeAllViews();
+        List<Track> recent = new ArrayList<Track>();
+        for (Track t : library.tracks) if (t.lastPlayedAt>0) recent.add(t);
+        java.util.Collections.sort(recent, new java.util.Comparator<Track>(){ public int compare(Track a, Track b){ return Long.compare(b.lastPlayedAt,a.lastPlayedAt); }});
+        float d=getResources().getDisplayMetrics().density;
+        for (int i=0;i<Math.min(8,recent.size());i++) {
+            final Track t=recent.get(i);
+            LinearLayout col=new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(Math.round(78*d),ViewGroup.LayoutParams.WRAP_CONTENT); lp.rightMargin=Math.round(9*d); col.setLayoutParams(lp);
+            TextView av=new TextView(this); av.setLayoutParams(new LinearLayout.LayoutParams(Math.round(62*d),Math.round(62*d))); av.setGravity(android.view.Gravity.CENTER); av.setBackgroundResource(R.drawable.bg_recent_avatar); av.setTextColor(0xFFFFFFFF); av.setTextSize(20f); av.setTypeface(null,android.graphics.Typeface.BOLD);
+            String nm=t.displayArtist(); av.setText(nm==null||nm.length()==0?"♪":nm.substring(0,1)); col.addView(av);
+            TextView name=new TextView(this); name.setText(nm); name.setTextSize(9f); name.setTextColor(getColor(R.color.text_primary)); name.setGravity(android.view.Gravity.CENTER); name.setMaxLines(1); name.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(name);
+            TextView sub=new TextView(this); sub.setText(t.displayAlbum()); sub.setTextSize(7.5f); sub.setTextColor(getColor(R.color.text_secondary)); sub.setGravity(android.view.Gravity.CENTER); sub.setMaxLines(1); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(sub);
+            col.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ if (svc!=null) { int p=library.tracks.indexOf(t); if (p>=0) { svc.setShuffle(false); svc.setQueue(library.tracks,p); svc.playIndex(p); } } }});
+            listenRecentRow.addView(col);
+        }
+        if (recent.isEmpty()) { TextView e=new TextView(this); e.setText("播放几首歌后，这里会出现最近播放"); e.setTextColor(getColor(R.color.text_secondary)); e.setTextSize(11f); listenRecentRow.addView(e); }
     }
 
     // ------------------------------------------------------------ 搜索页
@@ -1187,7 +1223,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                             return;
                         }
                         Playlist p = playlists.create(name);
-                        playlists.save(MainActivity.this);
+                        repository.savePlaylists();
                         refreshPlaylists();
                         toast("已创建「" + p.name + "」");
                     }
@@ -1237,7 +1273,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                             toast("名字为空或与现有列表重名");
                             return;
                         }
-                        playlists.save(MainActivity.this);
+                        repository.savePlaylists();
                         refreshPlaylists();
                     }
                 })
@@ -1253,7 +1289,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                     @Override
                     public void onClick(android.content.DialogInterface d, int w) {
                         playlists.delete(p.id);
-                        playlists.save(MainActivity.this);
+                        repository.savePlaylists();
                         refreshPlaylists();
                         toast("已删除");
                     }
@@ -1334,7 +1370,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                                 removed++;
                             }
                         }
-                        playlists.save(MainActivity.this);
+                        repository.savePlaylists();
                         refreshPlaylists();
                         String msg = "";
                         if (added > 0) msg += "加入 " + added + " 首";
@@ -1459,7 +1495,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                                 || to == RecyclerView.NO_POSITION) return false;
                         detailRvAdapter.move(from, to);
                         p.moveItem(from, to);
-                        playlists.save(MainActivity.this);
+                        repository.savePlaylists();
                         return true;
                     }
 
@@ -1537,7 +1573,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
             return;
         }
         boolean nowFav = playlists.toggleFavorite(t.path);
-        playlists.save(this);
+        repository.savePlaylists();
         nowPlaying.setFavorite(nowFav);
         toast(nowFav ? "已加入「我喜欢」" : "已从「我喜欢」移除");
         if (plOpen) refreshPlaylists();
@@ -1936,7 +1972,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         // 用户想一边补全一边干别的，结果一点就停。
         startTaskBanner("正在补全 0 / " + targets.size());
 
-        new Thread(new Runnable() {
+        AppExecutors.execute(new Runnable() {
             @Override
             public void run() {
                 int done = 0, fixed = 0, failed = 0, byTitle = 0, writeFailed = 0;
@@ -2048,7 +2084,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                     }
                     done++;
                     final int d0 = done, f0 = fixed, x0 = failed;
-                    runOnUiThread(new Runnable() {
+                    uiIfAlive(new Runnable() {
                         @Override
                         public void run() {
                             updateTaskBanner("已完成 " + d0 + " / " + targets.size()
@@ -2058,7 +2094,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                     });
                 }
                 final int f1 = fixed, x1 = failed, t1 = byTitle, w1 = writeFailed;
-                runOnUiThread(new Runnable() {
+                uiIfAlive(new Runnable() {
                     @Override
                     public void run() {
                         stopTaskBanner();
@@ -2078,7 +2114,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                     }
                 });
             }
-        }, "batch-fix").start();
+        });
     }
 
     /**
@@ -2101,7 +2137,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         pd.setCancelable(true);
         pd.show();
 
-        new Thread(new Runnable() {
+        AppExecutors.execute(new Runnable() {
             @Override
             public void run() {
                 final java.util.List<com.minis.music.net.NetFetch.ArtistCandidate> list =
@@ -2110,7 +2146,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                                 isEmptyOrUnknown(t.album) ? "" : t.album,
                                 t.durationMs,
                                 knownArtists());
-                runOnUiThread(new Runnable() {
+                uiIfAlive(new Runnable() {
                     @Override
                     public void run() {
                         try {
@@ -2120,7 +2156,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                     }
                 });
             }
-        }, "lookup-artist").start();
+        });
     }
 
     /** 曲库里已经出现过的艺人名（人工确认过的那种，可以用来交叉验证） */
@@ -2260,7 +2296,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         pd.setCancelable(false);
         pd.show();
 
-        new Thread(new Runnable() {
+        AppExecutors.execute(new Runnable() {
             @Override
             public void run() {
                 final com.minis.music.data.TagWriter.Result r =
@@ -2269,7 +2305,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                                 new com.minis.music.data.SafWriter.Progress() {
                                     @Override
                                     public void onProgress(final int percent) {
-                                        runOnUiThread(new Runnable() {
+                                        uiIfAlive(new Runnable() {
                                             @Override
                                             public void run() {
                                                 try { pd.setProgress(percent); } catch (Throwable ignored) {}
@@ -2277,7 +2313,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                                         });
                                     }
                                 });
-                runOnUiThread(new Runnable() {
+                uiIfAlive(new Runnable() {
                     @Override
                     public void run() {
                         try { pd.dismiss(); } catch (Throwable ignored) {}
@@ -2286,7 +2322,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                     }
                 });
             }
-        }, "tag-write").start();
+        });
     }
 
     /**
@@ -2443,7 +2479,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                         if (added == 0) {
                             toast("「" + t.displayTitle() + "」已经在「" + p.name + "」里了");
                         } else {
-                            playlists.save(MainActivity.this);
+                            repository.savePlaylists();
                             playlists.bump(p.id);
                             refreshPlaylists();
                             toast("已加入「" + p.name + "」");
@@ -2490,7 +2526,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                         }
                         Playlist p = playlists.create(name);
                         p.addAll(java.util.Collections.singletonList(t.path));
-                        playlists.save(MainActivity.this);
+                        repository.savePlaylists();
                         refreshPlaylists();
                         toast("已创建「" + p.name + "」并加入 1 首");
                     }
@@ -2522,12 +2558,12 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         pd.setCancelable(false);
         pd.show();
 
-        new Thread(new Runnable() {
+        AppExecutors.execute(new Runnable() {
             @Override
             public void run() {
                 final com.minis.music.net.NetFetch.Result r =
                         com.minis.music.net.NetFetch.fetch(t);
-                runOnUiThread(new Runnable() {
+                uiIfAlive(new Runnable() {
                     @Override
                     public void run() {
                         try {
@@ -2537,7 +2573,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
                     }
                 });
             }
-        }, "net-fetch").start();
+        });
     }
 
     /**
@@ -2670,7 +2706,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         // 必须在主线程调用（本方法内部直接操作 View）
         if (android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) {
             final Track ft = t;
-            runOnUiThread(new Runnable() {
+            uiIfAlive(new Runnable() {
                 @Override
                 public void run() {
                     refreshAfterMetadataChange(ft);
@@ -2680,14 +2716,8 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         }
         // t 可以是 null：批量补全时传 null 表示"整体刷新"
         try {
-            // 索引落盘
-            com.minis.music.data.TrackIndex.save(this, library.tracks);
-            // 重建曲库视图（专辑/艺人聚合会变）
-            library.setTracks(library.tracks);
-            songRvAdapter.submit(library.tracks);
-            albumAdapter.setData(library.albums);
-            artistAdapter.setData(library.artists);
-            renderLibrary();
+            // 统一由仓库落盘并重建专辑/艺人聚合；监听器会刷新 UI。
+            repository.refreshDerived();
             // 封面缓存失效：内存缓存和磁盘缓存都要清，
             // 否则新写入的 jpg 会被旧的缩略图顶掉
             com.minis.music.util.CoverStore.invalidate(this, t);
@@ -2845,7 +2875,86 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         Intent it = new Intent(this, SettingsActivity.class);
         it.putExtra(SettingsActivity.EXTRA_STATS, statsText());
         startActivityForResult(it, REQ_SETTINGS);
-        overridePendingTransition(0, 0);
+        overridePendingTransition(R.anim.slide_in_right, R.anim.slide_out_left);
+    }
+
+    // ------------------------------------------------------------ 24bit 在线音乐
+    private void wireOnlineGuide() {
+        onlineGuide.findViewById(R.id.onlineBack).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                hideOnlineGuide(true);
+            }
+        });
+        View.OnClickListener open = new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                launchChromeFromOnline();
+            }
+        };
+        onlineGuide.findViewById(R.id.onlinePrimary).setOnClickListener(open);
+        onlineGuide.findViewById(R.id.onlineSecondary).setOnClickListener(open);
+    }
+
+    /** 同 Activity 全屏覆盖：比启动新 Activity 更快，也避开三星的后台启动拦截。 */
+    private void showOnlineGuide() {
+        if (onlineGuide == null) return;
+        onlineGuide.animate().cancel();
+        onlineGuide.setVisibility(View.VISIBLE);
+        onlineGuide.setAlpha(0f);
+        onlineGuide.setTranslationX(24f * getResources().getDisplayMetrics().density);
+        com.minis.music.util.EdgeToEdge.setLightBars(this, false);
+        onlineGuide.animate()
+                .alpha(1f)
+                .translationX(0f)
+                .setDuration(240)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator())
+                .start();
+    }
+
+    private void hideOnlineGuide(boolean animate) {
+        if (onlineGuide == null || onlineGuide.getVisibility() != View.VISIBLE) return;
+        onlineGuide.animate().cancel();
+        if (!animate) {
+            onlineGuide.setVisibility(View.GONE);
+            com.minis.music.util.EdgeToEdge.setLightBars(this,
+                    com.minis.music.util.EdgeToEdge.isLightBackground(getColor(R.color.bg)));
+            return;
+        }
+        final View v = onlineGuide;
+        v.animate()
+                .alpha(0f)
+                .translationX(24f * getResources().getDisplayMetrics().density)
+                .setDuration(180)
+                .setInterpolator(new android.view.animation.AccelerateInterpolator())
+                .withEndAction(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (v.getVisibility() == View.VISIBLE) {
+                            v.setVisibility(View.GONE);
+                            com.minis.music.util.EdgeToEdge.setLightBars(MainActivity.this,
+                                    com.minis.music.util.EdgeToEdge.isLightBackground(
+                                            getColor(R.color.bg)));
+                        }
+                    }
+                }).start();
+    }
+
+    private void open24BitOnline() {
+        if (!Prefs.onlineChromeStarted(this)) {
+            showOnlineGuide();
+            return;
+        }
+        launchChromeFromOnline();
+    }
+
+    private void launchChromeFromOnline() {
+        if (!com.minis.music.util.OnlineMusicLauncher.open(this)) {
+            toast("没有可用的浏览器");
+            return;
+        }
+        toast("正在打开 Chrome…");
+        hideOnlineGuide(false);
     }
 
     // ------------------------------------------------------------ 任务横幅
@@ -3050,6 +3159,10 @@ public class MainActivity extends Activity implements PlayerService.Listener {
 
     @Override
     public void onBackPressed() {
+        if (onlineGuide != null && onlineGuide.getVisibility() == View.VISIBLE) {
+            hideOnlineGuide(true);
+            return;
+        }
         if (plOpen && !detailShowing) {
             closePlaylists();
             return;
@@ -3075,32 +3188,7 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         super.onBackPressed();
     }
 
-    // ------------------------------------------------------------ 服务
-    private final ServiceConnection conn = new ServiceConnection() {
-        @Override
-        public void onServiceConnected(ComponentName name, IBinder binder) {
-            svc = ((PlayerService.LocalBinder) binder).service();
-            svc.addListener(MainActivity.this);
-            bound = true;
-            com.minis.music.util.CrashLog.log("UI", "onServiceConnected OK");
-            nowPlaying.bind(svc);
-            // 服务好了 —— 若曲库也已就绪，BootGate 立刻补齐；否则等扫描完成
-            bootGate.serviceReady();
-            if (svc.current() != null) {
-                onTrackChanged(svc.current());
-                onPlayStateChanged(svc.isPlaying());
-            }
-        }
-
-        @Override
-        public void onServiceDisconnected(ComponentName name) {
-            svc = null;
-            bound = false;
-            bootGate.resetService();
-            com.minis.music.util.CrashLog.log("UI", "onServiceDisconnected —— 服务被杀了");
-        }
-    };
-
+    // ------------------------------------------------------------ 服务回调
     @Override
     public void onTrackChanged(Track t) {
         if (t == null) return;
@@ -3243,62 +3331,68 @@ public class MainActivity extends Activity implements PlayerService.Listener {
     }
 
     // ------------------------------------------------------------ 扫描
+    private final LibraryScanController.Callback scanCallback =
+            new LibraryScanController.Callback() {
+                @Override
+                public void onProgress(final int done, final int total, String cur) {
+                    if (total <= 0 || done % 20 != 0) return;
+                    uiIfAlive(new Runnable() {
+                        @Override
+                        public void run() {
+                            libHint.setText("正在扫描 " + done + " / " + total);
+                        }
+                    });
+                }
+
+                @Override
+                public void onDone(int reused, int parsed) {
+                    scanning = false;
+                    scannedOnce = true;
+                    com.minis.music.data.Loudness.setScanning(false);
+                    // 曲库已由仓库统一替换；通知恢复流程可以补齐队列。
+                    bootGate.libraryReady();
+                    if (alive) applyScan(reused, parsed);
+                    else pendingRepositoryRefresh = true;
+                }
+
+                @Override
+                public void onError(Throwable error) {
+                    scanning = false;
+                    scannedOnce = false;
+                    com.minis.music.data.Loudness.setScanning(false);
+                    com.minis.music.util.CrashLog.soft("scan", error);
+                    uiIfAlive(new Runnable() {
+                        @Override
+                        public void run() {
+                            libHint.setText("扫描失败，请重试");
+                            toast("扫描失败，请检查音乐文件夹权限");
+                        }
+                    });
+                }
+            };
+
     private void startScan() {
-        if (scanning) return;
+        if (scanning || scanController.isRunning()) return;
+        if (!scanController.start(scanCallback)) return;
         scanning = true;
         // 重扫会让曲库对象全部换新，队列里的引用随之失效 —— 重置闸门，
         // 等这次扫描完成后重新补齐一次
         bootGate.resetLibrary();
         com.minis.music.data.Loudness.setScanning(true);
         libHint.setText("正在扫描…");
-
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                // SAF 扫描：只遍历用户授权的那个文件夹，不需要任何存储权限
-                Scanner.scanSaf(MainActivity.this, new Scanner.Callback() {
-                    @Override
-                    public void onProgress(final int done, final int total, String cur) {
-                        if (total > 0 && done % 20 == 0) {
-                            runOnUiThread(new Runnable() {
-                                @Override
-                                public void run() {
-                                    libHint.setText("正在扫描 " + done + " / " + total);
-                                }
-                            });
-                        }
-                    }
-
-                    @Override
-                    public void onDone(final List<Track> result, int reused, int parsed) {
-                        // 播放次数存在单独文件里，扫描完成后合并进来
-                        com.minis.music.data.PlayStats.load(MainActivity.this, result);
-                        runOnUiThread(new Runnable() {
-                            @Override
-                            public void run() {
-                                applyScan(result, reused, parsed);
-                            }
-                        });
-                    }
-                });
-            }
-        }, "scanner").start();
     }
 
-    private void applyScan(List<Track> result, int reused, int parsed) {
-        scanning = false;
-        scannedOnce = true;
-        com.minis.music.data.Loudness.setScanning(false);
-        library.setTracks(result);
-        // 曲库好了 —— 若服务也已连上，BootGate 会立刻补齐队列；
-        // 否则等 onServiceConnected 那次触发
-        bootGate.libraryReady();
-
+    /** 只刷新界面，不修改/重复持久化仓库状态。 */
+    private void refreshLibraryUi() {
+        if (songRvAdapter == null) return;
         songRvAdapter.submit(library.tracks);
         albumAdapter.setData(library.albums);
         artistAdapter.setData(library.artists);
         renderLibrary();
+    }
 
+    private void applyScan(int reused, int parsed) {
+        // onRepositoryChanged 已负责刷新列表；这里只更新扫描说明与空态。
         if (library.tracks.isEmpty()) {
             StringBuilder sb = new StringBuilder("没有找到音频文件。\n\n");
             android.net.Uri tree = SafStore.treeUri(this);
@@ -3317,6 +3411,16 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         }
     }
 
+    @Override
+    public void onRepositoryChanged(int flags) {
+        if ((flags & MusicRepository.CHANGE_LIBRARY) == 0) return;
+        if (!alive) {
+            pendingRepositoryRefresh = true;
+            return;
+        }
+        refreshLibraryUi();
+    }
+
     // ------------------------------------------------------------ 生命周期
     @Override
     protected void onDestroy() {
@@ -3325,13 +3429,14 @@ public class MainActivity extends Activity implements PlayerService.Listener {
         try {
             if (nowPlaying != null) nowPlaying.stopTicker();
         } catch (Throwable ignored) {}
-        if (bound) {
+        scanController.detach(scanCallback);
+        repository.removeListener(this);
+        if (svc != null) {
             try {
-                if (svc != null) svc.removeListener(this);
-                unbindService(conn);
-            } catch (Exception ignored) {}
-            bound = false;
+                svc.removeListener(this);
+            } catch (Throwable ignored) {}
         }
+        if (connection != null) connection.stop();
         super.onDestroy();
     }
 
@@ -3342,6 +3447,11 @@ public class MainActivity extends Activity implements PlayerService.Listener {
     protected void onStart() {
         super.onStart();
         alive = true;
+        if (pendingRepositoryRefresh) {
+            pendingRepositoryRefresh = false;
+            refreshLibraryUi();
+            if (!library.tracks.isEmpty()) scannedOnce = true;
+        }
     }
 
     @Override

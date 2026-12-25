@@ -143,6 +143,8 @@ public class TrackRecyclerAdapter extends RecyclerView.Adapter<TrackRecyclerAdap
     public void onBindViewHolder(@NonNull VH h, int position) {
         Track t = data.get(position);
         boolean playing = t.path.equals(playingPath);
+        h.itemView.setBackgroundResource(playing
+                ? R.drawable.bg_track_playing : R.drawable.bg_track_row);
 
         h.title.setText(t.displayTitle());
         h.title.setTextColor(playing ? accent : primary);
@@ -210,6 +212,8 @@ public class TrackRecyclerAdapter extends RecyclerView.Adapter<TrackRecyclerAdap
             // 只更新"是否正在播放"相关的高亮，不重载封面
             Track t = data.get(position);
             boolean playing = t.path.equals(playingPath);
+            h.itemView.setBackgroundResource(playing
+                    ? R.drawable.bg_track_playing : R.drawable.bg_track_row);
             h.title.setTextColor(playing ? accent : primary);
             return;
         }

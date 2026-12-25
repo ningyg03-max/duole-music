@@ -60,7 +60,13 @@
 ### 构建
 
 ```sh
-cd /var/minis/workspace/musicapp
+# 首次准备项目内的轻量工具链（不安装 Android Studio）
+sh scripts/setup-dev.sh
+
+# 单元测试
+sh tests/run.sh
+
+# 构建（后缀可自定义）
 sh build.sh p10
 # 产出 out/DuoleMusic-p10.apk
 ```

@@ -9,14 +9,14 @@
 #   sh tests/run.sh Analytics   只跑名字含 Analytics 的套件
 
 set -e
-cd "$(dirname "$0")/.."
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
 
-JAVAC=${JAVAC:-/usr/lib/jvm/java-17-openjdk/bin/javac}
-JAVA=${JAVA:-/usr/lib/jvm/java-17-openjdk/bin/java}
-ANDROID_JAR=/opt/tools/android.jar
-# org.json 在 android.jar 里是空桩（调用即抛 Stub!），
-# 需要真实实现来测 JSON 序列化。放在 android.jar 前面才生效。
-JSON_JAR=/var/minis/shared/dsdash/lib/json.jar
+. "$ROOT/toolchain.sh"
+resolve_java
+resolve_android_jar
+resolve_test_json
+resolve_androidx_jars
 
 OUT=build/tests
 rm -rf "$OUT"
@@ -30,13 +30,14 @@ echo "=========================================="
 # 编译"能在 JVM 里跑"的部分。ui 包也编进来 ——
 # 部分测试只调用 LyricsView / Fade 的静态方法（纯计算），
 # 类加载不碰 View 就不会触发 android.jar 的 Stub!。
-# 注意 play 包只挑纯逻辑的类，HiResPlayer/PlayerService 依赖 Android 服务，不编。
-ANDROIDX=$(ls work/jars/*.jar 2>/dev/null | tr '\n' ':')
-$JAVAC -J-Xmx700m -encoding UTF-8 -nowarn -cp "$ANDROID_JAR:$ANDROIDX" -d "$OUT/classes" \
+# 注意 play 包只挑可脱离服务运行的类；PlayerService 依赖 Android 服务，不编。
+ANDROIDX=$(ls "$ANDROIDX_JARS"/*.jar 2>/dev/null | tr '\n' ':')
+"$JAVAC" -J-Xmx700m -encoding UTF-8 -nowarn -cp "$ANDROID_JAR:$ANDROIDX" -d "$OUT/classes" \
     app/src/com/minis/music/data/*.java \
     app/src/com/minis/music/play/Queue.java \
     app/src/com/minis/music/play/PcmGain.java \
     app/src/com/minis/music/play/HiResPlayer.java \
+    app/src/com/minis/music/play/PlaybackHealthMonitor.java \
     app/src/com/minis/music/ui/LyricsView.java \
     app/src/com/minis/music/ui/Fade.java \
     app/src/com/minis/music/util/*.java \
@@ -71,7 +72,7 @@ for f in test/*Test.java; do
     dir="$OUT/suites/$name"
     mkdir -p "$dir"
 
-    if ! $JAVAC -J-Xmx400m -encoding UTF-8 -nowarn \
+    if ! "$JAVAC" -J-Xmx400m -encoding UTF-8 -nowarn \
             -cp "$ANDROID_JAR:$OUT/classes:$JSON_JAR" \
             -d "$dir" "$f" 2>"$dir/compile.log"; then
         echo "  ✗ $name 编译失败"
@@ -82,7 +83,7 @@ for f in test/*Test.java; do
     fi
 
     # JSON 库放在 android.jar 前面，否则会用到 stub
-    output=$($JAVA -cp "$dir:$JSON_JAR:$OUT/classes:$ANDROID_JAR" "$name" 2>&1) || true
+    output=$("$JAVA" -cp "$dir:$JSON_JAR:$OUT/classes:$ANDROID_JAR" "$name" 2>&1) || true
     last=$(echo "$output" | tail -1)
 
     case "$last" in

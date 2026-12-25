@@ -98,10 +98,31 @@ public class PlayerService extends Service {
         }
     }
 
-    /** MediaPlayer 是否为当前歌准备过（reset 后必须清掉） */
+    /** MediaPlayer 是否为当前歌真正准备完成（prepareAsync 回调后才置位） */
     private boolean mpReady = false;
+    /** MediaPlayer 正在 prepareAsync，尚未进入可播放状态 */
+    private boolean mpPreparing = false;
     /** 高解析通路是否正在驱动当前歌（prepare 成功才置位） */
     private boolean hiresActive = false;
+    /** 用户期望当前曲目处于播放状态；暂停/播完/错误停止时清掉 */
+    private boolean playRequested = false;
+    private final PlaybackHealthMonitor health = new PlaybackHealthMonitor();
+    private boolean recovering = false;
+    private int recoveryAttempts = 0;
+    private long recoveryWindowStart = 0;
+    private int hiResFailureCount = 0;
+    private long hiResDisabledUntil = 0;
+    /** 播放中周期保存 LastPlay；防止三星直接杀进程时恢复记录过期。 */
+    private long lastAutoSaveAt = 0;
+    private static final long AUTO_SAVE_INTERVAL_MS = 10_000L;
+    /** MediaPlayer prepareAsync 尚未完成时不能立刻 seek；先记下，onPrepared 后执行。 */
+    private int pendingSeekMs = 0;
+
+    private static final long STAT_INTERVAL_MS = 2000L;
+    private static final long RECOVERY_WINDOW_MS = 60_000L;
+    private static final int MAX_RECOVERIES = 3;
+    /** 高解析连续卡死两次后冷却五分钟，期间自动改用 MediaPlayer，避免反复卡死。 */
+    private static final long HIRES_COOLDOWN_MS = 5 * 60_000L;
     private MediaSession session;
     private AudioManager am;
     private AudioFocusRequest focusRequest;
@@ -136,7 +157,7 @@ public class PlayerService extends Service {
                         + "/" + (rt.maxMemory() / 1048576) + "MB");
 
         restoreLastPlay();
-        statHandler.postDelayed(statTick, 5000);
+        statHandler.postDelayed(statTick, STAT_INTERVAL_MS);
         com.minis.music.util.CrashLog.log("Service", "onCreate 完成");
     }
 
@@ -149,21 +170,16 @@ public class PlayerService extends Service {
         @Override
         public void run() {
             maybeCountPlay();
+            autoSaveLastPlay();
             checkStall();
             if (System.currentTimeMillis() - hbLastAt > 30_000) heartbeat();
-            statHandler.postDelayed(this, 5000);
+            statHandler.postDelayed(this, STAT_INTERVAL_MS);
         }
     };
 
     /**
-     * 播放"卡死"自愈。
-     *
-     * 现象：状态显示在播放，但已经没声音，点一下播放键才恢复。
-     * 成因通常是 AudioTrack 欠载/被系统复位，而我们的 playing 标志还是 true ——
-     * 于是界面显示"暂停键"，用户却听不到声音。
-     *
-     * 检测：连续两个 5 秒周期里 position() 都没前进，且没有暂停/没在缓冲 → 判为卡死。
-     * 处理：重新 prepare 当前曲目，从卡住的位置继续。
+     * 播放健康守卫：每 2 秒采样真实播放状态，交给 PlaybackHealthMonitor。
+     * 卡死或准备超时后自动重建当前通路并恢复进度，连续异常则冷却高解析通路。
      */
     /**
      * 最近一次已知的播放位置。
@@ -173,9 +189,6 @@ public class PlayerService extends Service {
      */
     private int lastKnownPos = 0;
 
-    private int stallLastPos = -1;
-    private int stallCount = 0;
-    private long stallCheckedAt = 0;
 
     /** 上次心跳记录的播放位置与时间 */
     private int hbLastPos = -1;
@@ -194,7 +207,8 @@ public class PlayerService extends Service {
             if (current == null) return;
             boolean playing = isPlaying();
             int pos = position();
-            String ch = hiresActive ? "hires" : (mpReady ? "mp" : "none");
+            String ch = hiresActive ? "hires"
+                    : (mpReady ? "mp" : (mpPreparing ? "mp-prepare" : "none"));
             boolean stalled = playing && pos == hbLastPos && pos > 0;
             com.minis.music.util.CrashLog.log("心跳",
                     "播放中=" + playing + " 位置=" + (pos / 1000) + "s 通路=" + ch
@@ -217,53 +231,78 @@ public class PlayerService extends Service {
 
     private void checkStall() {
         try {
-            if (current == null || !isPlaying() || !hiresActive) {
-                stallLastPos = -1;
-                stallCount = 0;
+            if (current == null || !playRequested) {
+                health.reset();
                 return;
             }
             int pos = position();
-            if (pos > 0) lastKnownPos = pos;      // 记住进度，供 toggle 续播
-            long now = System.currentTimeMillis();
-            // 位置**只要变了**就算活跃 —— 包括用户往回拖（pos 变小）。
-            // 只判 pos > lastPos 会把 seek 回退误判成卡死。
-            if (pos != stallLastPos) {
-                stallLastPos = pos;
-                stallCount = 0;
-                stallCheckedAt = now;
-                return;
-            }
-            // 位置没动。连续 2 次采样（约 10 秒）不前进才算卡死 ——
-            // 1 次太激进（缓冲、切歌边界都可能短暂不动），3 次又太慢
-            if (stallCount >= 1) {
+            if (pos > 0) lastKnownPos = pos;
+            boolean playing = isPlaying();
+            boolean preparing = mpPreparing
+                    || (!playing && hiresActive && hires != null && hires.isPrepared());
+            int action = health.evaluate(System.currentTimeMillis(), pos, playing, preparing);
+            if (action == PlaybackHealthMonitor.ACTION_STALL) {
                 com.minis.music.util.CrashLog.log("Player",
-                        "检测到播放卡死（pos=" + pos + " 两周期未前进），尝试恢复");
-                stallCount = 0;
-                recoverFromStall();
-                return;
+                        "检测到播放卡死（pos=" + pos + "ms 超过 "
+                                + PlaybackHealthMonitor.STALL_TIMEOUT_MS + "ms 未前进）");
+                recoverFromStall("stall");
+            } else if (action == PlaybackHealthMonitor.ACTION_PREPARE_TIMEOUT) {
+                com.minis.music.util.CrashLog.log("Player",
+                        "播放准备超时（" + PlaybackHealthMonitor.PREPARE_TIMEOUT_MS + "ms）");
+                recoverFromStall("prepare-timeout");
             }
-            stallCount++;
         } catch (Throwable e) {
             com.minis.music.util.CrashLog.soft("checkStall", e);
         }
     }
 
-    /** 卡死恢复：记住位置，重新走一遍 play */
-    private void recoverFromStall() {
-        try {
-            final int resumePos = Math.max(0, position());
-            final Track t = current;
-            if (t == null) return;
-            // 先彻底停掉两条通路，再重新 prepare
+    /** 统一自愈入口：保留进度、重置播放器通路；短时间内最多重试三次。 */
+    private void recoverFromStall(String reason) {
+        if (recovering || current == null) return;
+        long now = System.currentTimeMillis();
+        if (now - recoveryWindowStart > RECOVERY_WINDOW_MS) {
+            recoveryWindowStart = now;
+            recoveryAttempts = 0;
+        }
+        if (recoveryAttempts >= MAX_RECOVERIES) {
+            com.minis.music.util.CrashLog.log("Player",
+                    "自愈达到上限（" + reason + "），停止重试以免死循环");
+            playRequested = false;
+            mpPreparing = false;
+            ++playGeneration;
+            health.reset();
             silenceAll();
-            play(t);
-            // play 之后 prepare 是同步的，直接 seek
-            if (resumePos > 3000) {
-                com.minis.music.util.CrashLog.log("Player", "恢复到 " + resumePos + "ms");
-                seekTo(resumePos);
+            notifyPlayState(false);
+            updateSession();
+            updateNotification();
+            stopForegroundIfPaused();
+            return;
+        }
+        recoveryAttempts++;
+        final int resumePos = Math.max(lastKnownPos, Math.max(0, position()));
+        final Track t = current;
+        final boolean wasHiRes = hiresActive;
+        if (wasHiRes) {
+            hiResFailureCount++;
+            if (hiResFailureCount >= 2) {
+                hiResDisabledUntil = now + HIRES_COOLDOWN_MS;
+                com.minis.music.util.CrashLog.log("Player",
+                        "高解析通路连续异常，冷却 5 分钟并改用 MediaPlayer");
             }
+        }
+        recovering = true;
+        try {
+            com.minis.music.util.CrashLog.log("Player",
+                    "开始自愈 #" + recoveryAttempts + " reason=" + reason
+                            + " resume=" + (resumePos / 1000) + "s");
+            silenceAll();
+            lastKnownPos = resumePos;
+            pendingSeekMs = resumePos > 3000 ? resumePos : 0;
+            play(t);
         } catch (Throwable e) {
             com.minis.music.util.CrashLog.soft("recoverFromStall", e);
+        } finally {
+            recovering = false;
         }
     }
 
@@ -383,7 +422,7 @@ public class PlayerService extends Service {
 
 
     public int position() {
-        if (usingHiRes && hires != null && hires.isPrepared()) {
+        if (hiresActive && hires != null && hires.isPrepared()) {
             return hires.positionMs();
         }
         try {
@@ -394,7 +433,7 @@ public class PlayerService extends Service {
     }
 
     public int duration() {
-        if (usingHiRes && hires != null && hires.isPrepared() && hires.durationMs() > 0) {
+        if (hiresActive && hires != null && hires.isPrepared() && hires.durationMs() > 0) {
             return hires.durationMs();
         }
         try {
@@ -412,23 +451,33 @@ public class PlayerService extends Service {
     public void play(Track t) {
         if (t == null) return;
 
-        // ★ 入口日志放在最前面：之前放在 compatMode 判断之后，
-        // 一旦走了兼容模式就没有任何记录，日志里只剩 playWithMediaPlayer，
-        // 看起来像"高解析通路从未被尝试"，排查时会走错方向。
+        final boolean recoveryRun = recovering;
         boolean compat = com.minis.music.data.Prefs.compatMode(this);
+        boolean hiResCoolingDown = System.currentTimeMillis() < hiResDisabledUntil;
         com.minis.music.util.CrashLog.log("Player", "play 入口: " + t.displayTitle()
-                + " | compatMode=" + compat + " | usingHiRes=" + usingHiRes);
+                + " | compatMode=" + compat + " | usingHiRes=" + usingHiRes
+                + " | cooldown=" + hiResCoolingDown
+                + " | recovery=" + recoveryRun);
 
-        // 换歌前先把上一首的位置和收听时长记下来
-        saveLastPlay();
-        flushListenEvent();          // ← 必须在 current 被替换之前，否则记成新歌
+        if (!recoveryRun) {
+            // 换歌前先把上一首的位置和收听时长记下来
+            saveLastPlay();
+            flushListenEvent();          // ← 必须在 current 被替换之前，否则记成新歌
+            playStartedAt = System.currentTimeMillis();
+            countedThisTrack = false;
+            eventWritten = false;
+            lastKnownPos = 0;
+            diagLogged = false;
+            recoveryAttempts = 0;
+            recoveryWindowStart = 0;
+            pendingSeekMs = 0;
+            lastAutoSaveAt = 0;
+        }
         current = t;
         fallbackDone = false;
-        playStartedAt = System.currentTimeMillis();
-        countedThisTrack = false;
-        eventWritten = false;
-        lastKnownPos = 0;
-        diagLogged = false;
+        playRequested = true;
+        mpPreparing = false;
+        health.start(System.currentTimeMillis(), recoveryRun ? lastKnownPos : 0);
 
         // ★ 先停掉所有正在响的通路。
         //   高解析和 MediaPlayer 是两条独立管线，互不知道对方在响 ——
@@ -438,7 +487,7 @@ public class PlayerService extends Service {
         // 响度均衡：按开关和这首歌的增益数据设置
         applyGainFor(t);
 
-        notifyTrackChanged();
+        if (!recoveryRun) notifyTrackChanged();
         requestFocus();
 
         // 兼容模式：强制走 MediaPlayer
@@ -448,16 +497,21 @@ public class PlayerService extends Service {
             return;
         }
 
-        // 先走高解析通路
-        if (usingHiRes && hires != null) {
-            final String want = t.path;
+        // 先走高解析通路；连续卡死后的冷却期直接走 MediaPlayer。
+        if (usingHiRes && hires != null && !hiResCoolingDown) {
             boolean ok = hires.prepare(t.path);
             com.minis.music.util.CrashLog.log("Player", "hires.prepare => " + ok);
             if (ok) {
                 hiresActive = true;
                 mpReady = false;
+                mpPreparing = false;
                 com.minis.music.data.Loudness.setPlaying(true);
                 hires.start();
+                health.start(System.currentTimeMillis(), pendingSeekMs);
+                if (pendingSeekMs > 0) {
+                    hires.seekTo(pendingSeekMs);
+                    pendingSeekMs = 0;
+                }
                 notifyPlayState(true);
                 goForeground();
                 updateSession();
@@ -465,15 +519,7 @@ public class PlayerService extends Service {
                 refreshArtwork();
                 return;
             }
-            // prepare 失败 → **在这里同步降级**，不能依赖 onError 回调。
-            //
-            // 为什么：HiResPlayer.prepare 失败时会把 onError post 到主线程，
-            // 但 play() 本身可能也在主线程执行（点播放键就是），
-            // 回调要等本次调用栈退出才跑；中间若又被别的 play() 打断，
-            // fallbackDone 的防重入会把这次降级吞掉 ——
-            // 表现就是"点了播放但什么也没发生"。
-            //
-            // 同步降级 + fallbackDone 标记，两条路都堵死。
+            // prepare 失败 → 同步降级，不能依赖异步 onError。
             fallbackDone = true;
             try {
                 if (hires != null) hires.stopSilently();
@@ -481,6 +527,9 @@ public class PlayerService extends Service {
             com.minis.music.util.CrashLog.log("Player", "prepare 失败，同步降级到 MediaPlayer");
             playWithMediaPlayer(t);
             return;
+        }
+        if (hiResCoolingDown) {
+            com.minis.music.util.CrashLog.log("Player", "高解析冷却中，直接使用 MediaPlayer");
         }
         playWithMediaPlayer(t);
     }
@@ -495,6 +544,7 @@ public class PlayerService extends Service {
     private void silenceAll() {
         com.minis.music.data.Loudness.setPlaying(false);
         mpReady = false;
+        mpPreparing = false;
         hiresActive = false;
         try {
             if (hires != null) hires.stopSilently();
@@ -512,8 +562,12 @@ public class PlayerService extends Service {
     }
 
     /** 兜底通路：老 MediaPlayer，音质会被系统降规，但兼容性最好 */
-    private void playWithMediaPlayer(Track t) {
+    private void playWithMediaPlayer(final Track t) {
         final int gen = ++playGeneration;
+        mpPreparing = true;
+        mpReady = false;
+        hiresActive = false;
+        health.start(System.currentTimeMillis(), lastKnownPos);
         com.minis.music.util.CrashLog.log("Player", "playWithMediaPlayer: " + t.path);
         try {
             mp.reset();
@@ -526,45 +580,66 @@ public class PlayerService extends Service {
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
                 @Override
                 public void onPrepared(MediaPlayer player) {
-                    if (gen != playGeneration) return;   // 快速连点，只认最后一次
+                    if (gen != playGeneration || !playRequested) return;
+                    mpPreparing = false;
+                    mpReady = true;
+                    hiresActive = false;
                     try {
                         com.minis.music.data.Loudness.setPlaying(true);
+                        if (pendingSeekMs > 0) {
+                            player.seekTo(pendingSeekMs);
+                            pendingSeekMs = 0;
+                        }
                         player.start();
+                        health.start(System.currentTimeMillis(), lastKnownPos);
                         notifyPlayState(true);
                         goForeground();
                         updateSession();
                         updateNotification();
                         refreshArtwork();
-                    } catch (Exception ignored) {}
+                    } catch (Exception e) {
+                        mpReady = false;
+                        playRequested = false;
+                        health.reset();
+                        notifyPlayState(false);
+                        com.minis.music.util.CrashLog.soft("MediaPlayer.start", e);
+                    }
                 }
             });
             mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
                 @Override
                 public void onCompletion(MediaPlayer player) {
+                    if (gen != playGeneration) return;
                     onTrackComplete();
                 }
             });
             mp.setOnErrorListener(new MediaPlayer.OnErrorListener() {
                 @Override
                 public boolean onError(MediaPlayer player, int what, int extra) {
-                    // ★ 这条以前是静默的：MediaPlayer 出错 → 没声音 → 没有任何日志。
-                    //   "偶尔突然停止"排查不出来，就是缺这一行。
+                    if (gen != playGeneration) return true;
+                    // 旧实现只停止；现在交给统一自愈，短时间内重试并防止死循环。
                     com.minis.music.util.CrashLog.log("Player",
                             "MediaPlayer 出错 what=" + what + " extra=" + extra
                                     + " 曲目=" + (current == null ? "?" : current.displayTitle())
                                     + " 位置=" + (lastKnownPos / 1000) + "s");
+                    mpPreparing = false;
                     mpReady = false;
+                    playRequested = false;
+                    health.reset();
                     notifyPlayState(false);
+                    if (!recovering) recoverFromStall("mediaplayer-error");
                     return true;
                 }
             });
             mp.prepareAsync();
-            mpReady = true;
-            hiresActive = false;
-            notifyPlayState(true);
             updateSession();
         } catch (Exception e) {
+            mpPreparing = false;
+            mpReady = false;
+            playRequested = false;
+            health.reset();
             notifyPlayState(false);
+            com.minis.music.util.CrashLog.soft("playWithMediaPlayer", e);
         }
     }
 
@@ -721,7 +796,20 @@ public class PlayerService extends Service {
         }
     }
 
-    /** 保存"上次播放到哪"。切歌/暂停/离开时调，不是每帧都写。 */
+    /** 播放中每 10 秒刷新一次恢复点，进程被系统直接杀掉也不会丢当前曲目。 */
+    private void autoSaveLastPlay() {
+        try {
+            if (!playRequested || current == null || !isPlaying()) return;
+            long now = System.currentTimeMillis();
+            if (lastAutoSaveAt > 0 && now - lastAutoSaveAt < AUTO_SAVE_INTERVAL_MS) return;
+            lastAutoSaveAt = now;
+            saveLastPlay();
+        } catch (Throwable e) {
+            com.minis.music.util.CrashLog.soft("autoSaveLastPlay", e);
+        }
+    }
+
+    /** 保存"上次播放到哪"。切歌/暂停/离开/周期恢复点都会调用，不是每帧写。 */
     public void saveLastPlay() {
         try {
             if (current == null) return;
@@ -853,6 +941,10 @@ public class PlayerService extends Service {
     }
 
     private void onTrackComplete() {
+        playRequested = false;
+        mpPreparing = false;
+        pendingSeekMs = 0;
+        health.reset();
         // 播完一定要算一次（有些歌短于 30 秒，靠 tick 等不到）
         if (!countedThisTrack && current != null) {
             countedThisTrack = true;
@@ -875,11 +967,15 @@ public class PlayerService extends Service {
         }
         if (current == null) current = queue.current();
         if (current == null) return;
+        // prepareAsync 仍在路上：用户按的“播放”就是当前意图，不要重复 reset 重来。
+        if (mpPreparing) return;
 
         // 只有「真的为当前这首歌准备过」的通路才能续播。
         // 否则会去 start 一个上个文件的残留 codec / 空 MediaPlayer。
         if (hiresActive && hires != null && hires.isPrepared()) {
+            playRequested = true;
             hires.start();
+            health.start(System.currentTimeMillis(), hires.positionMs());
             requestFocus();
             notifyPlayState(true);
             goForeground();
@@ -888,7 +984,9 @@ public class PlayerService extends Service {
         }
         if (mpReady && mp != null) {
             try {
+                playRequested = true;
                 mp.start();
+                health.start(System.currentTimeMillis(), Math.max(0, mp.getCurrentPosition()));
                 requestFocus();
                 notifyPlayState(true);
                 goForeground();
@@ -896,20 +994,19 @@ public class PlayerService extends Service {
                 return;
             } catch (Exception ignored) {
                 mpReady = false;
+                playRequested = false;
             }
         }
 
         // 两条路都没准备好 —— 两种典型场景：
         //   a) 重启后从 LastPlay 恢复了曲目，但没有任何播放器被 prepare 过
         //   b) 音频通道意外死掉（系统回收 AudioTrack、解码器被抢）
-        //
-        // ★ 必须接着原位置播，不能从 0 重来。
-        //   用户按播放的意图是"继续"，从头重放等于把他刚才听的抹掉了。
+        // 必须接着原位置播，不能从 0 重来。
         final int resume = lastKnownPos;
         com.minis.music.util.CrashLog.log("Player",
                 "toggle: 无就绪通路，重新 play（从 " + (resume / 1000) + "s 继续）");
+        pendingSeekMs = resume > 3000 ? resume : 0;
         play(current);
-        if (resume > 3000) seekTo(resume);
     }
 
 
@@ -920,6 +1017,12 @@ public class PlayerService extends Service {
 
     public void pause(String reason) {
         com.minis.music.data.Loudness.setPlaying(false);
+        boolean wasPreparing = mpPreparing;
+        playRequested = false;
+        mpPreparing = false;
+        pendingSeekMs = 0;
+        if (wasPreparing) ++playGeneration;   // 让尚未回来的 prepareAsync 回调失效
+        health.reset();
         if ("user".equals(reason)) {
             // 用户主动暂停：取消任何待执行的自动恢复，别擅自又响了
             cancelFocusResume();
@@ -929,9 +1032,12 @@ public class PlayerService extends Service {
                 + (current == null ? "" : " 曲目=" + current.displayTitle()));
         saveLastPlay();
         flushListenEvent();
-        if (usingHiRes && hires != null) hires.pause();
+        if (hiresActive && hires != null) hires.pause();
         try {
-            if (mp != null && mp.isPlaying()) mp.pause();
+            if (mp != null) {
+                if (mpReady && mp.isPlaying()) mp.pause();
+                else if (!mpReady) mp.reset();   // 取消卡在 preparing 的旧音源
+            }
         } catch (Exception ignored) {}
         notifyPlayState(false);
         updateSession();
@@ -955,12 +1061,18 @@ public class PlayerService extends Service {
     }
 
     public void seekTo(int ms) {
-        if (usingHiRes && hires != null && hires.isPrepared()) {
+        ms = Math.max(0, ms);
+        lastKnownPos = ms;
+        health.start(System.currentTimeMillis(), ms);
+        if (hiresActive && hires != null && hires.isPrepared()) {
             hires.seekTo(ms);
-        } else {
+        } else if (mpReady && mp != null) {
             try {
                 mp.seekTo(ms);
             } catch (Exception ignored) {}
+        } else {
+            // MediaPlayer 还在 prepareAsync：等 onPrepared 时再执行。
+            pendingSeekMs = ms;
         }
         updateSession();
     }

@@ -1,4 +1,5 @@
 # ---- 应用入口（系统通过 XML 清单实例化，不能被混淆/裁剪）----
+-keep public class com.minis.music.MusicApplication { *; }
 -keep public class com.minis.music.MainActivity { *; }
 -keep public class com.minis.music.SettingsActivity { *; }
 -keep public class com.minis.music.play.PlayerService { *; }

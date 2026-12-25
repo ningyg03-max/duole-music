@@ -91,12 +91,14 @@ MARKERS = [
     (b'lrc-loader', 'NowPlayingView 歌词线程'),
     (b'playlists.json', 'PlaylistStore 持久化'),
     (b'index.json', 'TrackIndex 缓存'),
-    (b'batch-fix', '批量补全线程'),
+    ('补全完成'.encode('utf-8'), '批量补全流程'),
+    ('检测到播放卡死'.encode('utf-8'), '播放卡死自愈'),
     (b'_musicapp_crash.txt', 'CrashLog'),
 ]
 
 # 这些类必须**保留原名**（有 keep 规则：XML 实例化 / 清单声明）
 KEEP_ORIGINAL_NAMES = [
+    'com.minis.music.MusicApplication',
     'com.minis.music.MainActivity',
     'com.minis.music.SettingsActivity',
     'com.minis.music.play.PlayerService',

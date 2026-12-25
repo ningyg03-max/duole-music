@@ -19,3 +19,7 @@ local.properties
 *.iml
 .DS_Store
 *.swp
+
+# 本地工具链缓存
+/.toolchain/
+/test/lib/

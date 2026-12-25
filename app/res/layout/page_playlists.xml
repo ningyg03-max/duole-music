@@ -30,11 +30,15 @@
         <TextView
             android:id="@+id/plNew"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:padding="8dp"
+            android:layout_height="34dp"
+            android:background="@drawable/bg_action_pill"
+            android:gravity="center"
+            android:paddingStart="13dp"
+            android:paddingEnd="13dp"
             android:text="+ 新建"
             android:textColor="@color/accent"
-            android:textSize="15sp"/>
+            android:textSize="13sp"
+            android:textStyle="bold"/>
     </LinearLayout>
 
     <ListView

@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duole Music · 整体 UI 方向提案</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+html{background:#08090c}
+body{
+  min-height:100vh;color:var(--board-ink);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+body[data-scheme="a"]{
+  --board-bg:#08090c; --board-ink:#f5f5f7; --board-muted:#8c8c96; --board-line:rgba(255,255,255,.10);
+  --board-accent:#fa2d48; --board-glow:rgba(250,45,72,.16);
+  --bg:#0b0b0f; --bg2:#111116; --surface:#18181d; --surface2:#222228; --surface3:#2d2d35; --surface-inv:#f5f5f7;
+  --ink:#f5f5f7; --muted:#9b9ba5; --muted2:#6f6f79; --line:rgba(255,255,255,.085); --line2:rgba(255,255,255,.14);
+  --accent:#fa2d48; --accent2:#ff5369; --accent-soft:rgba(250,45,72,.15); --accent-ink:#ff6a7e;
+  --teal:#2bc9b8; --teal-soft:rgba(43,201,184,.15); --blue:#6a8cff; --blue-soft:rgba(106,140,255,.15); --orange:#f09a4b; --orange-soft:rgba(240,154,75,.15);
+  --green:#43cf82; --green-soft:rgba(67,207,130,.13);
+  --hero:linear-gradient(135deg,#2a0c17 0%,#111116 52%,#0b1719 100%);
+  --surface-gradient:linear-gradient(155deg,rgba(255,255,255,.07),rgba(255,255,255,.025));
+  --np-bg:radial-gradient(circle at 50% 29%,rgba(250,45,72,.30),transparent 34%),radial-gradient(circle at 95% 85%,rgba(43,201,184,.13),transparent 38%),linear-gradient(#1b0c14,#09090c 72%);
+  --r-xs:8px; --r-sm:12px; --r-md:18px; --r-lg:24px; --r-xl:30px;
+  --shadow:0 28px 65px -24px rgba(0,0,0,.88),0 9px 24px rgba(0,0,0,.34);
+  --tab-glass:rgba(14,14,18,.86);
+}
+body[data-scheme="b"]{
+  --board-bg:#0e0909; --board-ink:#fff5ed; --board-muted:#aa9288; --board-line:rgba(255,228,205,.12);
+  --board-accent:#ff5540; --board-glow:rgba(255,112,65,.17);
+  --bg:#100b0c; --bg2:#171011; --surface:#211719; --surface2:#2c1d20; --surface3:#3a272a; --surface-inv:#fff4eb;
+  --ink:#fff6ef; --muted:#c0a7a0; --muted2:#806b66; --line:rgba(255,229,208,.09); --line2:rgba(255,229,208,.16);
+  --accent:#ff4c3e; --accent2:#ff8664; --accent-soft:rgba(255,76,62,.16); --accent-ink:#ff856b;
+  --teal:#e2b56f; --teal-soft:rgba(226,181,111,.16); --blue:#c47dd8; --blue-soft:rgba(196,125,216,.15); --orange:#f5a35d; --orange-soft:rgba(245,163,93,.16);
+  --green:#65d29a; --green-soft:rgba(101,210,154,.14);
+  --hero:linear-gradient(135deg,#3a1019 0%,#1b0e10 50%,#261417 100%);
+  --surface-gradient:linear-gradient(155deg,rgba(255,223,201,.08),rgba(255,223,201,.022));
+  --np-bg:radial-gradient(circle at 50% 26%,rgba(255,111,84,.34),transparent 36%),radial-gradient(circle at 10% 88%,rgba(226,181,111,.16),transparent 38%),linear-gradient(#281015,#0d090a 74%);
+  --r-xs:10px; --r-sm:15px; --r-md:21px; --r-lg:27px; --r-xl:34px;
+  --shadow:0 28px 65px -24px rgba(0,0,0,.9),0 9px 24px rgba(0,0,0,.36);
+  --tab-glass:rgba(22,14,15,.88);
+}
+body[data-scheme="c"]{
+  --board-bg:#060b0e; --board-ink:#eff8fa; --board-muted:#8198a1; --board-line:rgba(163,232,236,.12);
+  --board-accent:#ff405d; --board-glow:rgba(46,219,201,.15);
+  --bg:#081014; --bg2:#0c171d; --surface:#111d23; --surface2:#182931; --surface3:#21363f; --surface-inv:#eff8fa;
+  --ink:#f0f8fa; --muted:#94aab2; --muted2:#607982; --line:rgba(180,236,240,.10); --line2:rgba(180,236,240,.18);
+  --accent:#fa2d48; --accent2:#ff5d75; --accent-soft:rgba(250,45,72,.16); --accent-ink:#ff6c81;
+  --teal:#35d8c9; --teal-soft:rgba(53,216,201,.15); --blue:#6fa9ff; --blue-soft:rgba(111,169,255,.15); --orange:#f3aa66; --orange-soft:rgba(243,170,102,.15);
+  --green:#51d59b; --green-soft:rgba(81,213,155,.14);
+  --hero:linear-gradient(135deg,#15101d 0%,#0b171d 52%,#0a2830 100%);
+  --surface-gradient:linear-gradient(155deg,rgba(178,241,244,.085),rgba(178,241,244,.02));
+  --np-bg:radial-gradient(circle at 50% 25%,rgba(53,216,201,.22),transparent 35%),radial-gradient(circle at 88% 65%,rgba(250,45,72,.22),transparent 38%),linear-gradient(#0b1a20,#070c0f 74%);
+  --r-xs:8px; --r-sm:12px; --r-md:16px; --r-lg:21px; --r-xl:27px;
+  --shadow:0 28px 65px -24px rgba(0,0,0,.9),0 9px 24px rgba(0,0,0,.36);
+  --tab-glass:rgba(8,17,21,.88);
+}
+body[data-scheme="d"]{
+  --board-bg:#f4eff7; --board-ink:#251d2e; --board-muted:#776b81; --board-line:rgba(77,52,98,.13);
+  --board-accent:#6d4aff; --board-glow:rgba(154,107,255,.24);
+  --bg:#faf7fd; --bg2:#f1eaf7; --surface:#ffffff; --surface2:#f0e9f7; --surface3:#e4d9f0; --surface-inv:#1d1825;
+  --ink:#251d2e; --muted:#796e84; --muted2:#a59bb0; --line:rgba(73,49,92,.10); --line2:rgba(73,49,92,.17);
+  --accent:#6d4aff; --accent2:#9a6bff; --accent-soft:rgba(109,74,255,.12); --accent-ink:#6240e8;
+  --teal:#18b5a5; --teal-soft:rgba(24,181,165,.14); --blue:#4d8dff; --blue-soft:rgba(77,141,255,.14); --orange:#ef9150; --orange-soft:rgba(239,145,80,.15);
+  --green:#249f65; --green-soft:rgba(36,159,101,.13);
+  --hero:linear-gradient(135deg,#22182d 0%,#151521 52%,#0d242c 100%);
+  --surface-gradient:linear-gradient(155deg,rgba(255,255,255,.98),rgba(255,255,255,.74));
+  --np-bg:radial-gradient(circle at 50% 24%,rgba(154,107,255,.42),transparent 35%),radial-gradient(circle at 91% 74%,rgba(43,201,184,.22),transparent 38%),linear-gradient(#442b70,#191225 72%);
+  --r-xs:11px; --r-sm:17px; --r-md:24px; --r-lg:30px; --r-xl:38px;
+  --shadow:0 30px 68px -27px rgba(55,31,82,.42),0 10px 26px rgba(55,31,82,.13);
+  --tab-glass:rgba(255,255,255,.84);
+}
+body{
+  background:
+    radial-gradient(680px 430px at 13% 0%,var(--board-glow),transparent 70%),
+    radial-gradient(600px 420px at 94% 8%,rgba(255,255,255,.035),transparent 72%),
+    var(--board-bg);
+}
+.board{width:1720px;margin:0 auto;padding:46px 70px 58px;position:relative}
+.board::before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.20;background-image:radial-gradient(circle at 1px 1px,var(--board-line) 1px,transparent 1.2px);background-size:22px 22px;mask-image:linear-gradient(to bottom,black,transparent 52%)}
+.topbar{display:flex;justify-content:space-between;gap:42px;align-items:flex-start;position:relative;z-index:2;margin-bottom:31px}
+.eyebrow{display:flex;align-items:center;gap:9px;color:var(--board-accent);font-size:12px;font-weight:780;letter-spacing:.14em;text-transform:uppercase;margin-bottom:11px}
+.eyebrow i{width:7px;height:7px;border-radius:50%;background:var(--board-accent);box-shadow:0 0 0 5px color-mix(in srgb,var(--board-accent) 18%,transparent)}
+h1{margin:0;font-size:46px;line-height:1.04;letter-spacing:-.045em;font-weight:790}
+h1 span{color:var(--board-muted);font-weight:520}
+.lede{font-size:15px;line-height:1.68;color:var(--board-muted);margin:13px 0 0;max-width:800px}
+.meta{display:flex;flex-direction:column;gap:11px;align-items:flex-end;padding-top:5px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill{border:1px solid var(--board-line);background:rgba(255,255,255,.035);border-radius:999px;padding:7px 11px;font-size:11px;font-weight:690;color:var(--board-muted)}
+.pill.hot{color:var(--board-accent);border-color:color-mix(in srgb,var(--board-accent) 35%,transparent);background:color-mix(in srgb,var(--board-accent) 10%,transparent)}
+.swatches{display:flex;gap:7px;align-items:center}
+.sw{width:25px;height:25px;border-radius:9px;border:1px solid rgba(255,255,255,.14);box-shadow:inset 0 1px rgba(255,255,255,.12)}
+.nav{display:flex;gap:8px}
+.nav a{text-decoration:none;color:var(--board-muted);border:1px solid var(--board-line);padding:7px 11px;border-radius:10px;font-size:11px;font-weight:700;background:rgba(255,255,255,.025)}
+.nav a.on{color:#fff;background:var(--board-accent);border-color:transparent}
+.grid{display:grid;grid-template-columns:repeat(4,356px);gap:34px 30px;align-items:start;justify-content:center;position:relative;z-index:2}
+.item{min-width:0}
+.phone{width:356px;height:772px;border-radius:53px;padding:9px;background:linear-gradient(145deg,#25272c,#0a0b0d 38%,#17191d);box-shadow:var(--shadow);position:relative}
+.phone::before{content:"";position:absolute;inset:5px;border-radius:48px;border:1px solid rgba(255,255,255,.13);pointer-events:none;z-index:30}
+.phone::after{content:"";position:absolute;right:-2px;top:152px;width:3px;height:74px;border-radius:0 3px 3px 0;background:#2b2d32}
+.screen{width:100%;height:100%;border-radius:44px;overflow:hidden;background:var(--bg);color:var(--ink);position:relative;display:flex;flex-direction:column;isolation:isolate}
+.island{position:absolute;left:50%;top:16px;transform:translateX(-50%);width:94px;height:26px;border-radius:18px;background:#000;z-index:40}
+.status{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 23px 0 25px;font-size:12px;font-weight:760;position:relative;z-index:35}
+.status .ic{display:flex;align-items:center;gap:4px;font-size:10px;letter-spacing:-.08em}
+.content{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+.scroll{flex:1;min-height:0;overflow:hidden;padding:0 17px}
+.caption{display:flex;gap:12px;padding:18px 8px 0;align-items:flex-start;min-height:73px}
+.num{font-size:11px;color:var(--board-accent);font-weight:820;letter-spacing:.07em;padding-top:3px;min-width:24px}
+.cap-t{font-size:15px;line-height:1.22;font-weight:740;letter-spacing:-.012em}
+.cap-d{font-size:11px;line-height:1.55;color:var(--board-muted);margin-top:5px}
+h1.page-title{font-size:32px;line-height:1.05;font-weight:800;letter-spacing:-.045em;margin:0}
+.sub{font-size:10px;color:var(--muted);font-weight:650}
+.icon-btn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--surface);border:1px solid var(--line);color:var(--ink);font-size:15px;flex:none}
+.topline{display:flex;align-items:center;justify-content:space-between;padding:8px 1px 11px}
+.kicker{font-size:9px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted2);font-weight:760}
+.search{margin-top:9px;height:39px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--muted);font-size:11px}
+.search b{font-size:14px;font-weight:500;color:var(--muted2);margin-right:2px}
+.seg{display:flex;gap:6px;margin-top:10px;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:999px}
+.seg span{flex:1;text-align:center;border-radius:999px;padding:6px 0;font-size:10px;color:var(--muted);font-weight:680}
+.seg .on{background:var(--accent);color:#fff;box-shadow:0 6px 14px -8px var(--accent)}
+.sec-head{display:flex;align-items:center;justify-content:space-between;padding:15px 2px 8px}
+.sec-head h2{font-size:18px;line-height:1.1;margin:0;font-weight:780;letter-spacing:-.025em}
+.sec-head span{font-size:10px;color:var(--accent-ink);font-weight:680}
+/* status/tab/mini */
+.tabbar{height:60px;flex:none;display:grid;grid-template-columns:repeat(5,1fr);align-items:start;padding:7px 8px 0;border-top:1px solid var(--line);background:var(--tab-glass);backdrop-filter:blur(18px);position:relative;z-index:20}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--muted2);font-size:8px;font-weight:650}
+.tab i{font-style:normal;font-size:18px;line-height:20px;height:20px;filter:grayscale(1);opacity:.74}
+.tab.on{color:var(--accent-ink)}
+.tab.on i{filter:none;opacity:1;color:var(--accent-ink)}
+.homebar{position:absolute;z-index:50;left:50%;bottom:6px;transform:translateX(-50%);width:102px;height:4px;border-radius:9px;background:var(--ink);opacity:.84}
+.mini{margin:0 9px 5px;height:54px;border-radius:var(--r-md);background:var(--surface-gradient),var(--surface);border:1px solid var(--line);display:flex;align-items:center;gap:9px;padding:6px 10px 6px 6px;flex:none;position:relative;z-index:15;box-shadow:0 12px 24px -16px rgba(0,0,0,.8)}
+.mini .art{width:41px;height:41px;border-radius:11px;flex:none}
+.mini-copy{flex:1;min-width:0}
+.mini-copy strong{display:block;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}
+.mini-copy span{display:block;font-size:8.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini-ctl{font-size:13px;letter-spacing:2px;color:var(--ink);opacity:.9}
+/* shared art */
+.art{border-radius:var(--r-sm);position:relative;overflow:hidden;background:#333;box-shadow:inset 0 0 0 1px rgba(255,255,255,.09)}
+.art::after{content:"";position:absolute;left:-25%;top:-40%;width:85%;height:75%;border-radius:50%;background:rgba(255,255,255,.28);filter:blur(15px);opacity:.55}
+.art>span{position:absolute;left:8px;bottom:6px;z-index:2;color:rgba(255,255,255,.9);font-weight:800;font-size:12px;letter-spacing:.05em;text-shadow:0 2px 10px rgba(0,0,0,.28)}
+.art.a{background:radial-gradient(circle at 73% 22%,rgba(255,255,255,.82),transparent 18%),linear-gradient(140deg,#ff976f,#d2345c 48%,#40205f)}
+.art.b{background:radial-gradient(circle at 23% 24%,rgba(255,255,255,.78),transparent 17%),linear-gradient(140deg,#71d0dd,#3470ae 48%,#1b2a56)}
+.art.c{background:radial-gradient(circle at 74% 22%,rgba(255,255,255,.75),transparent 18%),linear-gradient(140deg,#f5d36d,#dd8840 48%,#81343e)}
+.art.d{background:radial-gradient(circle at 24% 25%,rgba(255,255,255,.68),transparent 18%),linear-gradient(140deg,#9c92f0,#5560c5 48%,#2b285e)}
+.art.e{background:radial-gradient(circle at 74% 22%,rgba(255,255,255,.76),transparent 18%),linear-gradient(140deg,#f384b0,#ae4aa8 48%,#492c7e)}
+.art.f{background:radial-gradient(circle at 24% 22%,rgba(255,255,255,.72),transparent 16%),linear-gradient(140deg,#66d8a8,#268f8e 48%,#163c56)}
+/* library */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.tile{height:79px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line);padding:10px 11px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.tile::after{content:"";position:absolute;right:-22px;top:-28px;width:72px;height:72px;border-radius:50%;background:var(--tint);opacity:.55;filter:blur(14px)}
+.ticon{width:29px;height:29px;border-radius:9px;display:grid;place-items:center;background:var(--soft);color:var(--tint);font-size:14px;position:relative;z-index:1}
+.tile.red{--tint:var(--accent);--soft:var(--accent-soft)} .tile.teal{--tint:var(--teal);--soft:var(--teal-soft)} .tile.blue{--tint:var(--blue);--soft:var(--blue-soft)} .tile.orange{--tint:var(--orange);--soft:var(--orange-soft)}
+.tmeta{display:flex;align-items:baseline;justify-content:space-between;position:relative;z-index:1}
+.tname{font-size:12.5px;font-weight:730}.tcount{font-size:9.5px;color:var(--muted2);font-weight:650}
+.online{height:112px;margin-top:11px;border-radius:var(--r-lg);background:var(--hero);border:1px solid var(--line2);position:relative;overflow:hidden;box-shadow:0 17px 34px -24px rgba(0,0,0,.9)}
+.online::before{content:"";position:absolute;right:-38px;top:-55px;width:170px;height:170px;border-radius:50%;background:radial-gradient(circle,rgba(250,45,72,.55),rgba(250,45,72,.06) 56%,transparent 72%)}
+.online::after{content:"";position:absolute;right:0;bottom:-45px;width:125px;height:110px;border-radius:50%;background:rgba(43,201,184,.18);filter:blur(24px)}
+.online-copy{position:absolute;left:14px;top:10px;z-index:2}
+.obadge{display:inline-flex;align-items:center;height:18px;padding:0 8px;border-radius:99px;background:rgba(255,255,255,.10);font-size:8px;letter-spacing:.03em;font-weight:760;color:#fff}
+.online h3{font-size:18px;line-height:1.1;letter-spacing:-.025em;margin:6px 0 0;font-weight:790;color:#fff}
+.online p{font-size:9.5px;color:rgba(255,255,255,.58);margin:3px 0 0}
+.octa{margin-top:5px;display:inline-flex;align-items:center;height:24px;border-radius:99px;padding:0 10px;background:#fff;color:#111;font-size:9px;font-weight:780}
+.vinyl{position:absolute;right:14px;top:18px;width:76px;height:76px;border-radius:50%;background:conic-gradient(from 210deg,#32333c,#101115 18%,#23242b 32%,#0c0d10 49%,#30313a 64%,#0c0d10 80%,#32333c);box-shadow:0 11px 24px rgba(0,0,0,.45),inset 0 0 0 1px rgba(255,255,255,.08);display:grid;place-items:center;z-index:2}
+.vinyl::before{content:"";position:absolute;inset:8px;border-radius:50%;border:1px solid rgba(255,255,255,.09)}
+.vcore{width:31px;height:31px;border-radius:50%;background:linear-gradient(145deg,var(--accent2),var(--accent));display:grid;place-items:center;color:#fff;font-size:12px;padding-left:2px;box-shadow:0 6px 14px color-mix(in srgb,var(--accent) 34%,transparent)}
+.actions2{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:11px}
+.act{height:50px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:730}
+.act i{font-style:normal;font-size:14px;opacity:.8}.act.accent{color:var(--accent-ink)}
+.recent{display:flex;gap:10px;overflow:hidden;padding-bottom:4px}
+.rcard{width:146px;flex:none}
+.rcard .art{height:113px;border-radius:var(--r-md)}
+.rcard strong{display:block;font-size:11px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rcard span{display:block;font-size:9px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* list rows */
+.list-info{display:flex;justify-content:space-between;align-items:center;padding:12px 2px 6px;color:var(--muted);font-size:9.5px;font-weight:650}
+.list-info b{color:var(--ink);font-size:11.5px;font-weight:740}.list-info em{font-style:normal;color:var(--accent-ink)}
+.track{display:flex;align-items:center;gap:10px;padding:7.5px 2px;border-bottom:1px solid var(--line)}
+.track:last-child{border-bottom:0}
+.track .art{width:42px;height:42px;flex:none;border-radius:11px}.track .art>span{font-size:9px;left:6px;bottom:5px}
+.tcopy{flex:1;min-width:0}.ttitle{font-size:12px;font-weight:720;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.2}.tmeta{font-size:9px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdur{font-size:9.5px;color:var(--muted2);font-variant-numeric:tabular-nums}.track.playing .ttitle{color:var(--accent-ink)}
+.wave-icon{font-size:11px;color:var(--accent);letter-spacing:-.14em;width:14px;text-align:center}
+/* albums */
+.album-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 12px;padding-top:8px}
+.album .art{width:100%;height:146px;border-radius:var(--r-md)}
+.album strong{display:block;font-size:12px;margin-top:7px;font-weight:730;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.album span{display:block;font-size:9.5px;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* artists */
+.artist{display:flex;align-items:center;gap:11px;padding:9px 1px;border-bottom:1px solid var(--line)}
+.avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;font-weight:820;color:#fff;font-size:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+.artist .tcopy strong{font-size:12.5px}.artist .tcopy span{font-size:9.5px;color:var(--muted);display:block;margin-top:3px}.chev{color:var(--muted2);font-size:18px}
+/* analytics */
+.hero-stat{margin-top:10px;border-radius:var(--r-lg);background:var(--surface-gradient),var(--surface);border:1px solid var(--line);padding:15px;position:relative;overflow:hidden;min-height:130px}
+.hero-stat::after{content:"";position:absolute;right:-28px;top:-50px;width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,var(--accent-soft),transparent 70%)}
+.hero-stat label{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:750}.hero-stat strong{display:block;font-size:38px;letter-spacing:-.055em;line-height:1.04;margin-top:7px}.hero-stat strong small{font-size:13px;font-weight:650;color:var(--muted);margin-left:4px;letter-spacing:0}
+.hero-stat p{font-size:9px;color:var(--green);margin:5px 0 0;font-weight:680}
+.spark{position:absolute;right:15px;bottom:15px;width:122px;height:47px;display:flex;align-items:flex-end;gap:4px}
+.spark i{flex:1;border-radius:4px 4px 2px 2px;background:linear-gradient(var(--accent2),var(--accent));opacity:.86}
+.statrow{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}
+.stat{border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line);padding:10px 8px;text-align:center}.stat strong{display:block;font-size:16px;letter-spacing:-.03em}.stat span{display:block;font-size:8px;color:var(--muted);margin-top:3px}
+.rank{display:flex;align-items:center;gap:9px;padding:7px 1px}.rank b{width:17px;font-size:10px;color:var(--muted2)}.rank .art{width:34px;height:34px;border-radius:9px}.rank .tcopy strong{font-size:11px}.rank .tcopy span{font-size:8.5px}
+/* topbar pages */
+.navbar{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px;position:relative;z-index:10}
+.navbar .back{color:var(--accent-ink);font-size:14px;font-weight:650;min-width:78px}
+.navbar .title{font-size:14px;font-weight:760;text-align:center;flex:1}.navbar .right{min-width:78px;text-align:right;color:var(--accent-ink);font-size:12px;font-weight:700;padding-right:4px}
+/* detail */
+.detail-hero{display:flex;flex-direction:column;align-items:center;padding:8px 0 3px}
+.detail-art{width:172px;height:172px;border-radius:var(--r-lg);box-shadow:0 22px 40px -20px rgba(0,0,0,.8)}
+.detail-hero h2{font-size:23px;margin:13px 0 0;letter-spacing:-.035em;font-weight:800}.detail-hero p{font-size:12px;color:var(--accent-ink);margin:5px 0 0;font-weight:680}.detail-hero small{font-size:9px;color:var(--muted);margin-top:5px}
+.detail-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 17px 4px}.detail-actions div{height:42px;border-radius:var(--r-sm);display:grid;place-items:center;font-size:12px;font-weight:760}.detail-actions .primary{background:var(--accent);color:#fff;box-shadow:0 10px 24px -12px var(--accent)}.detail-actions .secondary{background:var(--surface);border:1px solid var(--line);color:var(--ink)}
+.artist-hero{display:flex;flex-direction:column;align-items:center;padding-top:5px}.artist-avatar{width:150px;height:150px;border-radius:50%;font-size:48px;box-shadow:0 22px 42px -20px rgba(0,0,0,.85),inset 0 0 0 1px rgba(255,255,255,.16)}
+.hscroll{display:flex;gap:10px;overflow:hidden}.amin{width:112px;flex:none}.amin .art{height:98px}.amin strong{display:block;font-size:10px;margin-top:5px}.amin span{display:block;font-size:8.5px;color:var(--muted);margin-top:2px}
+/* playlist */
+.plrow{display:flex;align-items:center;gap:11px;padding:9px 9px;margin-bottom:8px;border-radius:var(--r-md);background:var(--surface);border:1px solid var(--line)}
+.plrow .art{width:46px;height:46px;border-radius:13px}.plrow strong{display:block;font-size:12.5px}.plrow span{display:block;font-size:9.5px;color:var(--muted);margin-top:3px}
+.backline{margin-top:auto;height:40px;display:grid;place-items:center;color:var(--accent-ink);font-size:11px;font-weight:700;border-top:1px solid var(--line)}
+.playlist-hero{display:flex;align-items:center;gap:14px;padding:6px 3px 10px}.mosaic{width:112px;height:112px;border-radius:var(--r-md);overflow:hidden;display:grid;grid-template-columns:1fr 1fr;box-shadow:0 18px 34px -20px rgba(0,0,0,.8)}.mosaic i{display:block}.mosaic .a{background:linear-gradient(140deg,#ff996c,#d4365c)}.mosaic .b{background:linear-gradient(140deg,#6bd4df,#326fab)}.mosaic .c{background:linear-gradient(140deg,#f3cc6e,#df8540)}.mosaic .d{background:linear-gradient(140deg,#9d92ed,#535ec2)}
+.playlist-hero h2{margin:0;font-size:21px;letter-spacing:-.03em}.playlist-hero p{margin:6px 0 0;font-size:10px;color:var(--muted)}.playlist-hero small{display:block;margin-top:8px;color:var(--accent-ink);font-size:9px;font-weight:680}
+/* now playing / lyrics */
+.np{position:absolute;inset:0;background:var(--np-bg);display:flex;flex-direction:column;z-index:1}
+.np::before{content:"";position:absolute;left:50%;top:42px;width:284px;height:284px;border-radius:50%;transform:translateX(-50%);background:radial-gradient(circle,var(--accent-soft),transparent 68%);filter:blur(8px)}
+.np-top{height:47px;display:flex;align-items:center;justify-content:space-between;padding:0 17px;font-size:11px;color:rgba(255,255,255,.62);position:relative;z-index:2}
+.np-top b{color:#fff;font-size:12px;font-weight:700}.np-cover{width:236px;height:236px;margin:18px auto 0;border-radius:var(--r-lg);box-shadow:0 30px 55px -24px rgba(0,0,0,.9),0 0 75px var(--accent-soft);position:relative;z-index:2}
+.np-cover::after{content:"";position:absolute;inset:8px;border-radius:calc(var(--r-lg) - 6px);border:1px solid rgba(255,255,255,.16);pointer-events:none}
+.np-meta{text-align:center;margin-top:19px;position:relative;z-index:2}.np-meta h2{margin:0;font-size:22px;letter-spacing:-.035em}.np-meta p{margin:5px 0 0;font-size:12px;color:rgba(255,255,255,.6)}
+.np-progress{margin:18px 28px 0;position:relative;z-index:2}.np-bar{height:3px;border-radius:4px;background:rgba(255,255,255,.16);position:relative}.np-bar i{position:absolute;left:0;top:0;height:100%;width:43%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2))}.np-bar b{position:absolute;left:43%;top:50%;width:10px;height:10px;border-radius:50%;background:#fff;transform:translate(-50%,-50%);box-shadow:0 2px 8px rgba(0,0,0,.5)}
+.np-times{display:flex;justify-content:space-between;color:rgba(255,255,255,.46);font-size:8.5px;margin-top:7px;font-variant-numeric:tabular-nums}
+.np-controls{display:flex;align-items:center;justify-content:center;gap:32px;margin-top:15px;position:relative;z-index:2;font-size:20px;color:#fff}.np-play{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.96);color:#131316;font-size:22px;padding-left:2px;box-shadow:0 13px 26px -12px rgba(0,0,0,.65)}
+.np-tools{display:flex;align-items:center;justify-content:space-around;margin:14px 36px 0;color:rgba(255,255,255,.62);font-size:16px;position:relative;z-index:2}.np-tools .on{color:var(--accent2)}
+.np-source{position:absolute;bottom:30px;left:0;right:0;text-align:center;color:rgba(255,255,255,.27);font-size:8px;letter-spacing:.08em}
+.lyrics-top{position:relative;z-index:2;padding:0 18px;display:flex;align-items:center;gap:10px}.lyrics-top .art{width:38px;height:38px;border-radius:10px}.lyrics-top strong{display:block;font-size:11px}.lyrics-top span{display:block;font-size:8.5px;color:rgba(255,255,255,.48);margin-top:2px}
+.lyrics-body{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;text-align:left;padding:0 28px;position:relative;z-index:2;line-height:1.62}
+.lyrics-body p{margin:0;font-size:17px;color:rgba(255,255,255,.24);font-weight:650;letter-spacing:-.02em}.lyrics-body .cur{font-size:28px;line-height:1.28;color:#fff;font-weight:800;margin:13px 0;letter-spacing:-.035em;text-shadow:0 0 34px rgba(255,255,255,.12)}.lyrics-body .near{font-size:21px;color:rgba(255,255,255,.58);font-weight:700}
+.lyrics-ctrl{display:flex;justify-content:center;align-items:center;gap:34px;padding:12px 0 19px;position:relative;z-index:2;color:#fff;font-size:18px}.lyrics-ctrl .play{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#111;font-size:18px}
+/* queue */
+.qnow{margin:4px 2px 10px;border-radius:var(--r-lg);background:var(--surface-gradient),var(--surface);border:1px solid var(--line);padding:11px;display:flex;gap:11px;align-items:center;position:relative;overflow:hidden}
+.qnow::after{content:"";position:absolute;right:-24px;top:-38px;width:115px;height:115px;border-radius:50%;background:var(--accent-soft);filter:blur(18px)}
+.qnow .art{width:52px;height:52px;border-radius:13px;flex:none}.qnow strong{display:block;font-size:12px}.qnow span{display:block;font-size:9px;color:var(--muted);margin-top:3px}.qnow .eq{margin-left:auto;color:var(--accent-ink);font-size:12px;letter-spacing:-.12em;z-index:1}
+.qrow{display:flex;align-items:center;gap:9px;padding:8px 2px;border-bottom:1px solid var(--line)}.qrow .qn{width:17px;color:var(--muted2);font-size:9px}.qrow .art{width:36px;height:36px;border-radius:9px}.qrow .ttitle{font-size:11px}.qrow .tmeta{font-size:8.5px}.drag{margin-left:auto;color:var(--muted2);font-size:15px;letter-spacing:-.14em}
+/* settings */
+.set-card{border-radius:var(--r-lg);background:var(--surface);border:1px solid var(--line);padding:12px 13px;margin-bottom:10px}
+.set-card .head{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px}.set-card .head strong{font-size:11.5px}.set-card .head span{font-size:9px;color:var(--accent-ink);font-weight:680}
+.mini-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}.mini-stats div{text-align:center;padding:5px 0}.mini-stats b{display:block;font-size:16px;letter-spacing:-.04em}.mini-stats span{display:block;color:var(--muted);font-size:8px;margin-top:2px}
+.set-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.set-row:first-child{border-top:0}.sicon{width:29px;height:29px;border-radius:9px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent-ink);font-size:13px;flex:none}.set-row .tcopy strong{font-size:10.5px}.set-row .tcopy span{font-size:8.5px;color:var(--muted);display:block;margin-top:2px}.toggle{margin-left:auto;width:33px;height:19px;border-radius:99px;background:var(--surface3);position:relative;flex:none}.toggle::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:50%;background:#fff}.toggle.on{background:var(--accent)}.toggle.on::after{left:auto;right:2px}.go{margin-left:auto;color:var(--accent-ink);font-size:9px;font-weight:700}
+/* permission */
+.perm{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 31px;background:radial-gradient(circle at 50% 22%,var(--accent-soft),transparent 38%)}
+.perm-icon{width:98px;height:98px;border-radius:31px;background:var(--surface-gradient),var(--surface);border:1px solid var(--line2);display:grid;place-items:center;font-size:40px;box-shadow:0 24px 50px -25px rgba(0,0,0,.85),0 0 60px var(--accent-soft)}
+.perm h2{font-size:24px;letter-spacing:-.035em;margin:22px 0 0}.perm p{font-size:11px;line-height:1.72;color:var(--muted);margin:11px 0 0;max-width:282px}.perm-points{display:flex;flex-direction:column;gap:5px;margin-top:15px;text-align:left;color:var(--muted);font-size:9.5px}.perm-points span{color:var(--green);margin-right:6px}.perm .primary{margin-top:22px;width:100%;height:51px;border-radius:var(--r-md);background:var(--accent);display:grid;place-items:center;color:#fff;font-size:13px;font-weight:760;box-shadow:0 16px 32px -16px var(--accent)}.perm small{font-size:8.5px;color:var(--muted2);line-height:1.55;margin-top:14px}
+/* online guide */
+.guide{flex:1;min-height:0;overflow:hidden;padding:2px 17px 17px}
+.ghero{height:203px;border-radius:var(--r-xl);background:var(--hero);border:1px solid var(--line2);position:relative;overflow:hidden;box-shadow:0 24px 45px -28px rgba(0,0,0,.9)}
+.ghero::before{content:"";position:absolute;inset:-45%;background:conic-gradient(from 225deg at 55% 45%,transparent 0deg,rgba(250,45,72,.2) 48deg,transparent 104deg,rgba(43,201,184,.14) 176deg,transparent 232deg,rgba(250,45,72,.12) 310deg,transparent 360deg);filter:blur(20px)}
+.gbrand{position:absolute;left:16px;top:15px;font-size:12px;letter-spacing:.10em;font-weight:820;color:#fff}.gbrand span{color:var(--accent-ink)}
+.gtag{position:absolute;right:15px;top:15px;border:1px solid rgba(255,255,255,.14);border-radius:99px;padding:5px 8px;font-size:7.5px;letter-spacing:.12em;color:rgba(255,255,255,.48);font-weight:720}
+.gorb{position:absolute;right:17px;top:43px;width:88px;height:88px;border-radius:50%;background:radial-gradient(circle at 38% 33%,#ff6178,#b3193a 45%,#310915 76%);box-shadow:0 0 55px rgba(250,45,72,.36),inset 0 0 0 1px rgba(255,255,255,.15);display:grid;place-items:center;color:#fff;font-size:32px}
+.gnum{position:absolute;left:15px;top:42px;font-size:98px;line-height:1;font-weight:860;letter-spacing:-.075em;color:#fff;z-index:2;text-shadow:0 16px 36px rgba(0,0,0,.45)}.gnum span{font-size:47px;color:var(--accent-ink);letter-spacing:-.06em}
+.gwave{position:absolute;left:16px;right:16px;bottom:13px;height:34px;display:flex;align-items:center;gap:4px}.gwave i{flex:1;border-radius:10px;background:linear-gradient(var(--accent2),var(--accent));opacity:.86}
+.guide h2{font-size:21px;letter-spacing:-.035em;margin:18px 0 0;font-weight:790}.guide .desc{font-size:10.5px;line-height:1.62;color:var(--muted);margin-top:8px}
+.gsteps{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:13px}.gstep{height:65px;border-radius:var(--r-sm);background:var(--surface);border:1px solid var(--line);padding:8px}.gstep b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--accent-soft);color:var(--accent-ink);font-size:8px}.gstep strong{display:block;font-size:9.5px;margin-top:5px}.gstep span{display:block;color:var(--muted2);font-size:8px;margin-top:2px}
+.gprimary{margin-top:14px;height:48px;border-radius:var(--r-md);display:grid;place-items:center;background:linear-gradient(180deg,var(--accent2),var(--accent));color:#fff;font-size:12.5px;font-weight:760;box-shadow:0 14px 28px -14px var(--accent)}
+.gsecondary{margin-top:8px;height:42px;border-radius:var(--r-md);display:grid;place-items:center;background:rgba(255,255,255,.045);border:1px solid var(--line2);font-size:10.5px;font-weight:670;color:rgba(255,255,255,.86)}
+.gnote{margin-top:12px;font-size:8.5px;line-height:1.55;color:var(--muted2);padding:0 3px}.gnote b{color:var(--muted);font-weight:680}
+/* Listen Now / Mix page */
+.continue-card{border-radius:var(--r-lg);background:linear-gradient(135deg,#35131f 0%,#18161c 55%,#102126 100%);border:1px solid var(--line2);padding:12px;display:flex;gap:11px;align-items:center;position:relative;overflow:hidden;box-shadow:0 16px 34px -22px rgba(0,0,0,.8)}
+.continue-card::after{content:"";position:absolute;right:-32px;top:-43px;width:145px;height:145px;border-radius:50%;background:radial-gradient(circle,rgba(250,45,72,.42),transparent 68%)}
+.continue-card .art{width:62px;height:62px;border-radius:14px;flex:none}.continue-copy{flex:1;min-width:0;position:relative;z-index:1}.continue-copy small{font-size:8px;letter-spacing:.09em;color:var(--accent-ink);font-weight:780}.continue-copy strong{display:block;font-size:13px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.continue-copy span{display:block;color:var(--muted);font-size:9px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.continue-play{width:37px;height:37px;border-radius:50%;background:#fff;color:#151318;display:grid;place-items:center;font-size:13px;padding-left:2px;position:relative;z-index:2;box-shadow:0 8px 18px -9px rgba(0,0,0,.6)}
+.mix-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.mix-card{height:101px;border-radius:var(--r-md);padding:10px 11px;position:relative;overflow:hidden;color:#fff;border:1px solid rgba(255,255,255,.10);box-shadow:0 14px 28px -20px rgba(0,0,0,.7)}
+.mix-card::before{content:"";position:absolute;right:-20px;top:-27px;width:92px;height:92px;border-radius:50%;background:rgba(255,255,255,.10);filter:blur(2px)}
+.mix-card::after{content:"";position:absolute;right:-10px;bottom:-27px;width:75px;height:75px;border-radius:50%;background:rgba(0,0,0,.20)}
+.mix-card.red{background:linear-gradient(135deg,#5a1730,#b52847 56%,#4b1739)}
+.mix-card.blue{background:linear-gradient(135deg,#12314a,#176e91 58%,#163f58)}
+.mix-card.gold{background:linear-gradient(135deg,#4d2e10,#ad7024 58%,#4a2b15)}
+.mix-card.violet{background:linear-gradient(135deg,#35215e,#7051ba 58%,#392559)}
+.mix-card small{display:block;font-size:7.5px;letter-spacing:.09em;text-transform:uppercase;opacity:.68;font-weight:760}
+.mix-card h3{font-size:16px;line-height:1.05;margin:6px 0 0;letter-spacing:-.03em;font-weight:800;position:relative;z-index:1}
+.mix-card p{font-size:8.5px;opacity:.73;margin:4px 0 0;position:relative;z-index:1}
+.mix-card .mixbadge{position:absolute;right:9px;bottom:8px;width:31px;height:31px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:12px;font-weight:800;border:1px solid rgba(255,255,255,.18);z-index:2}
+.recentplay{display:flex;gap:9px;overflow:hidden}.rartist{width:78px;flex:none;text-align:center}.rartist .avatar{width:62px;height:62px;margin:0 auto;font-size:20px}.rartist strong{display:block;font-size:9px;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.rartist span{display:block;font-size:7.5px;color:var(--muted);margin-top:2px}
+/* scheme B / C signature tweaks */
+body[data-scheme="b"] .np-cover{transform:rotate(-2deg);border-radius:20px}
+body[data-scheme="b"] .np-cover::before{content:"";position:absolute;inset:-18px;border-radius:50%;border:1px dashed rgba(255,205,160,.16)}
+body[data-scheme="b"] .hero-stat,body[data-scheme="b"] .online,body[data-scheme="b"] .ghero{box-shadow:0 26px 50px -28px rgba(0,0,0,.92),0 0 54px rgba(255,100,64,.08)}
+body[data-scheme="c"] .surface,body[data-scheme="c"] .tile,body[data-scheme="c"] .set-card,body[data-scheme="c"] .online{backdrop-filter:blur(14px)}
+body[data-scheme="c"] .tabbar{background:rgba(8,17,21,.72);backdrop-filter:blur(24px)}
+body[data-scheme="c"] .np-cover{border-radius:18px}
+/* Scheme D · Oto Music inspired Material You */
+body[data-scheme="d"] .screen{background:radial-gradient(420px 250px at 90% -8%,rgba(154,107,255,.16),transparent 68%),radial-gradient(360px 260px at -15% 28%,rgba(24,181,165,.12),transparent 70%),var(--bg)}
+body[data-scheme="d"] .tile,body[data-scheme="d"] .act,body[data-scheme="d"] .set-card,body[data-scheme="d"] .plrow{background:var(--surface-gradient),var(--surface);box-shadow:0 12px 26px -22px rgba(67,42,96,.38)}
+body[data-scheme="d"] .tabbar{margin:0 10px 5px;height:55px;border-radius:28px;padding:5px 12px 0;border:1px solid var(--line2);background:var(--tab-glass);box-shadow:0 13px 30px -19px rgba(56,34,86,.48)}
+body[data-scheme="d"] .tab.on i{display:grid;place-items:center;width:29px;height:25px;border-radius:99px;background:var(--accent-soft)}
+body[data-scheme="d"] .mini{border-radius:27px;margin:0 10px 6px;background:rgba(255,255,255,.88);box-shadow:0 13px 28px -19px rgba(57,34,86,.42)}
+body[data-scheme="d"] .online,body[data-scheme="d"] .ghero{box-shadow:0 22px 44px -26px rgba(29,18,44,.70)}
+body[data-scheme="d"] .hero-stat{background:linear-gradient(145deg,#f3edff,#ffffff 60%,#eaf8f7);box-shadow:0 14px 30px -24px rgba(65,42,96,.38)}
+body[data-scheme="d"] .stat{background:rgba(255,255,255,.82);box-shadow:0 10px 22px -20px rgba(65,42,96,.4)}
+body[data-scheme="d"] .np-play{background:linear-gradient(145deg,#9a6bff,#5c39e8);color:#fff;box-shadow:0 16px 32px -12px rgba(109,74,255,.65)}
+body[data-scheme="d"] .lyrics-ctrl .play{background:linear-gradient(145deg,#9a6bff,#5c39e8);color:#fff}
+body[data-scheme="d"] .gprimary,body[data-scheme="d"] .perm .primary,body[data-scheme="d"] .detail-actions .primary{background:linear-gradient(135deg,#9b6cff,#6240e8);box-shadow:0 16px 32px -16px rgba(109,74,255,.62)}
+body[data-scheme="d"] .screen:has(.np) .status{color:#fff}
+body[data-scheme="d"] .search,body[data-scheme="d"] .seg{background:rgba(255,255,255,.8);box-shadow:0 9px 22px -20px rgba(65,42,96,.38)}
+body[data-scheme="d"] .art{box-shadow:inset 0 0 0 1px rgba(255,255,255,.34),0 12px 24px -17px rgba(67,42,96,.5)}
+</style>
+</head>
+<body data-scheme="a">
+<main class="board">
+  <header class="topbar">
+    <div>
+      <div class="eyebrow"><i></i><span id="eyebrow">Duole Music · UI Direction 01</span></div>
+      <h1 id="title">方案 A · 暗夜红光</h1>
+      <p class="lede" id="lede"></p>
+    </div>
+    <div class="meta">
+      <div class="pills" id="pills"></div>
+      <div class="nav" id="nav"><a href="?scheme=a">A 暗夜红光</a><a href="?scheme=b">B 黑胶暖雾</a><a href="?scheme=c">C 深空玻璃</a><a href="?scheme=d">D Oto 流光</a></div>
+      <div class="swatches" id="swatches"></div>
+    </div>
+  </header>
+  <section class="grid" id="grid"></section>
+</main>
+<script>
+const schemes={
+ a:{name:'方案 A · 暗夜红光',eyebrow:'Duole Music · UI Direction 01',desc:'最贴近新加入的 24bit 卡片：墨黑底、红色主光、少量青绿色环境光。层级清楚、对比稳定，是风险最低也最像 Apple Music 深色模式的一套。',pills:['推荐落地','Apple Music 基准','红 + 青环境光','圆角 18–30'],sw:['#0B0B0F','#18181D','#FA2D48','#2BC9B8','#F5F5F7']},
+ b:{name:'方案 B · 黑胶暖雾',eyebrow:'Duole Music · UI Direction 02',desc:'把 24bit 的红光做得更温暖：酒红、炭黑和琥珀色组成黑胶唱片般的氛围。圆角更饱满，专辑与正在播放页更有收藏感和“高级音响”气质。',pills:['氛围感最强','酒红 / 琥珀','大圆角','专辑驱动'],sw:['#100B0C','#211719','#FF4C3E','#E2B56F','#FFF6EF']},
+ c:{name:'方案 C · 深空玻璃',eyebrow:'Duole Music · UI Direction 03',desc:'保留红色操作强调，同时加入冷青与深蓝环境光。面板更轻、更透明、圆角更克制，适合偏科技感和更未来一点的方向。',pills:['最清爽','玻璃层次','红 + 冷青','高密度'],sw:['#081014','#111D23','#FA2D48','#35D8C9','#6FA9FF']},
+ d:{name:'方案 D · Oto 流光',eyebrow:'Duole Music · UI Direction 04 · Inspired by Oto Music',desc:'参考 Oto Music 的 Material You 思路：更轻的底色、更大的圆角、悬浮胶囊导航与动态色彩。专辑和正在播放页保留深色沉浸，其余页面明亮通透，是 A 方案之外最鲜明的第二选择。',pills:['Oto 灵感','Material You','浅色通透 + 深色播放','悬浮胶囊'],sw:['#FAF7FD','#6D4AFF','#9A6BFF','#18B5A5','#251D2E']}
+};
+const params=new URLSearchParams(location.search);const sk=schemes[params.get('scheme')]?params.get('scheme'):'a';document.body.dataset.scheme=sk;
+document.getElementById('title').textContent=schemes[sk].name;document.getElementById('eyebrow').textContent=schemes[sk].eyebrow;document.getElementById('lede').textContent=schemes[sk].desc;
+document.getElementById('pills').innerHTML=schemes[sk].pills.map((p,i)=>`<span class="pill ${i===0?'hot':''}">${p}</span>`).join('');
+document.getElementById('swatches').innerHTML=schemes[sk].sw.map(c=>`<span class="sw" style="background:${c}"></span>`).join('');
+document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='?scheme='+sk));
+
+const S=`<div class="island"></div><div class="status"><span>9:41</span><span class="ic">▂▄▆█ &nbsp;⌁&nbsp; ▰</span></div>`;
+const tabs=(on)=>`<div class="tabbar">${[['▦','资料库'],['♫','歌曲'],['◫','专辑'],['♙','艺人'],['✦','聆听']].map((x,i)=>`<div class="tab ${i===on?'on':''}"><i>${x[0]}</i><span>${x[1]}</span></div>`).join('')}</div>`;
+const mini=(t='晴天',a='周杰伦 · 叶惠美',art='a')=>`<div class="mini"><div class="art ${art}"></div><div class="mini-copy"><strong>${t}</strong><span>${a}</span></div><div class="mini-ctl">⏮ &nbsp;▶&nbsp; ⏭</div></div>`;
+const track=(n,t,a,d,art,playing=false)=>`<div class="track ${playing?'playing':''}"><div class="ttitle" style="display:none">${n}</div>${playing?'<span class="wave-icon">▮▮▮</span>':`<span class="tdur">${n}</span>`}<div class="art ${art}"></div><div class="tcopy"><div class="ttitle">${t}</div><div class="tmeta">${a}</div></div><div class="tdur">${d}</div></div>`;
+
+function library(){return `${S}<div class="content"><div class="scroll"><div class="topline"><h1 class="page-title">资料库</h1><div class="icon-btn">☰</div></div><div class="tiles">
+<div class="tile red"><div class="ticon">♙</div><div class="tmeta"><span class="tname">艺人</span><span class="tcount">94 位</span></div></div>
+<div class="tile teal"><div class="ticon">◫</div><div class="tmeta"><span class="tname">专辑</span><span class="tcount">151 张</span></div></div>
+<div class="tile blue"><div class="ticon">♫</div><div class="tmeta"><span class="tname">歌曲</span><span class="tcount">161 首</span></div></div>
+<div class="tile orange"><div class="ticon">≡</div><div class="tmeta"><span class="tname">播放列表</span><span class="tcount">3 个</span></div></div></div>
+<div class="online"><div class="online-copy"><span class="obadge">● 在线音乐 · CHROME</span><h3>24bit 无损音乐</h3><p>搜歌、浏览专辑与无损下载</p><span class="octa">打开在线曲库 ↗</span></div><div class="vinyl"><div class="vcore">▶</div></div></div>
+<div class="actions2"><div class="act"><i>♫</i>歌词 / 封面匹配</div><div class="act accent"><i>⇄</i>随机播放全部</div></div>
+<div class="sec-head"><h2>最近添加</h2><span>查看全部</span></div><div class="recent"><div class="rcard"><div class="art a"><span>叶惠美</span></div><strong>叶惠美</strong><span>周杰伦 · 11 首</span></div><div class="rcard"><div class="art b"><span>乐与怒</span></div><strong>乐与怒</strong><span>Beyond · 10 首</span></div><div class="rcard"><div class="art c"><span>天空</span></div><strong>天空</strong><span>王菲 · 10 首</span></div></div></div>${mini()}${tabs(0)}<div class="homebar"></div></div>`}
+function songs(){return `${S}<div class="content"><div class="scroll"><div class="topline"><h1 class="page-title">歌曲</h1><div class="icon-btn">☰</div></div><div class="search"><b>⌕</b>在歌曲中搜索</div><div class="actions2"><div class="act accent">▶ &nbsp;播放</div><div class="act accent">⇄ &nbsp;随机播放</div></div><div class="list-info"><span><b>161 首</b> · 按标题</span><em>正在播放 1</em></div>
+${track('1','晴天','周杰伦 · 叶惠美','4:29','a',true)}${track('2','海阔天空','Beyond · 乐与怒','5:25','b')}${track('3','富士山下','陈奕迅 · What\'s Going On…','4:19','c')}${track('4','渡口','蔡琴 · 民歌','4:02','d')}${track('5','平凡之路','朴树 · 猎户星座','5:01','e')}${track('6','夜曲','周杰伦 · 十一月的萧邦','3:46','f')}
+</div>${mini()}${tabs(1)}<div class="homebar"></div></div>`}
+function albums(){return `${S}<div class="content"><div class="scroll"><div class="topline"><h1 class="page-title">专辑</h1><div class="icon-btn">☰</div></div><div class="search"><b>⌕</b>在专辑中搜索</div><div class="seg"><span class="on">最近添加</span><span>标题</span><span>艺人</span></div><div class="album-grid">
+<div class="album"><div class="art a"><span>叶惠美</span></div><strong>叶惠美</strong><span>周杰伦 · 2003</span></div><div class="album"><div class="art b"><span>乐与怒</span></div><strong>乐与怒</strong><span>Beyond · 1993</span></div>
+<div class="album"><div class="art c"><span>天空</span></div><strong>天空</strong><span>王菲 · 1994</span></div><div class="album"><div class="art d"><span>U87</span></div><strong>U87</strong><span>陈奕迅 · 2005</span></div>
+<div class="album"><div class="art e"><span>十一月的萧邦</span></div><strong>十一月的萧邦</strong><span>周杰伦 · 2005</span></div><div class="album"><div class="art f"><span>民歌</span></div><strong>民歌</strong><span>蔡琴 · 1979</span></div>
+</div></div>${mini('富士山下','陈奕迅 · What\'s Going On…','c')}${tabs(2)}<div class="homebar"></div></div>`}
+function artists(){return `${S}<div class="content"><div class="scroll"><div class="topline"><h1 class="page-title">艺人</h1><div class="icon-btn">☰</div></div><div class="search"><b>⌕</b>在艺人中搜索</div><div class="list-info"><span><b>94 位</b> · 按标题</span><span>最近播放优先</span></div>
+${[['周','周杰伦','3 张专辑 · 32 首歌','linear-gradient(145deg,#ff8f72,#c3325a 55%,#40245e)'],['B','Beyond','2 张专辑 · 21 首歌','linear-gradient(145deg,#69ccd8,#316aa5 55%,#1d2a53)'],['陈','陈奕迅','5 张专辑 · 48 首歌','linear-gradient(145deg,#f3cd6f,#dc8440 55%,#75313e)'],['王','王菲','4 张专辑 · 37 首歌','linear-gradient(145deg,#9f94ef,#5660c7 55%,#2c2961)'],['蔡','蔡琴','6 张专辑 · 51 首歌','linear-gradient(145deg,#f388b0,#ae4ca8 55%,#462b79)'],['朴','朴树','2 张专辑 · 17 首歌','linear-gradient(145deg,#63d5a5,#278d8c 55%,#173d55)']].map(x=>`<div class="artist"><div class="avatar" style="background:${x[3]}">${x[0]}</div><div class="tcopy"><strong>${x[1]}</strong><span>${x[2]}</span></div><span class="chev">›</span></div>`).join('')}
+</div>${mini('渡口','蔡琴 · 民歌','d')}${tabs(3)}<div class="homebar"></div></div>`}
+function listen(){return `${S}<div class="content"><div class="scroll"><div class="topline"><h1 class="page-title">聆听</h1><div class="icon-btn">⌁</div></div>
+<div class="continue-card"><div class="art c"><span>月亮</span></div><div class="continue-copy"><small>继续聆听</small><strong>月亮惹的祸</strong><span>张宇 · 奇迹 创世纪精选 · 2:18 / 4:22</span></div><div class="continue-play">▶</div></div>
+<div class="sec-head"><h2>为你混合</h2><span>全部由本地曲库生成</span></div>
+<div class="mix-grid">
+<div class="mix-card red"><small>常听 · MIX</small><h3>常听 Mix</h3><p>你最常播放的 30 首</p><span class="mixbadge">♥</span></div>
+<div class="mix-card blue"><small>最近添加 · MIX</small><h3>新歌 Mix</h3><p>最近入库的 20 首</p><span class="mixbadge">＋</span></div>
+<div class="mix-card gold"><small>无损 · MIX</small><h3>无损珍藏</h3><p>FLAC / WAV / AIFF</p><span class="mixbadge">24</span></div>
+<div class="mix-card violet"><small>随机 · MIX</small><h3>漫游 Mix</h3><p>每次点开都不一样</p><span class="mixbadge">∞</span></div>
+</div>
+<div class="sec-head"><h2>最近播放</h2><span>查看全部</span></div>
+<div class="recentplay">
+<div class="rartist"><div class="avatar" style="background:linear-gradient(145deg,#ff8f72,#c3325a 55%,#40245e)">周</div><strong>周杰伦</strong><span>3 张专辑</span></div>
+<div class="rartist"><div class="avatar" style="background:linear-gradient(145deg,#69ccd8,#316aa5 55%,#1d2a53)">B</div><strong>Beyond</strong><span>2 张专辑</span></div>
+<div class="rartist"><div class="avatar" style="background:linear-gradient(145deg,#f3cd6f,#dc8440 55%,#75313e)">陈</div><strong>陈奕迅</strong><span>5 张专辑</span></div>
+<div class="rartist"><div class="avatar" style="background:linear-gradient(145deg,#9f94ef,#5660c7 55%,#2c2961)">王</div><strong>王菲</strong><span>4 张专辑</span></div>
+</div>
+</div>${mini('月亮惹的祸','张宇 · 奇迹 创世纪精选','c')}${tabs(4)}<div class="homebar"></div></div>`}
+function albumDetail(){return `${S}<div class="navbar"><span class="back">‹ 返回</span><span class="title">专辑</span><span class="right">⋯</span></div><div class="content"><div class="scroll"><div class="detail-hero"><div class="art detail-art a"><span>叶惠美</span></div><h2>叶惠美</h2><p>周杰伦</p><small>2003 · 11 首 · 48 分钟</small></div></div><div class="detail-actions"><div class="primary">▶ &nbsp;播放</div><div class="secondary">⇄ &nbsp;随机播放</div></div><div class="scroll"><div class="sec-head"><h2>曲目</h2><span>11 首</span></div>${track('1','以父之名','周杰伦 · 叶惠美','5:42','a',true)}${track('2','懦夫','周杰伦 · 叶惠美','3:34','a')}${track('3','晴天','周杰伦 · 叶惠美','4:29','a')}${track('4','三年二班','周杰伦 · 叶惠美','4:40','a')}${track('5','东风破','周杰伦 · 叶惠美','5:13','a')}</div><div class="homebar"></div></div>`}
+function artistDetail(){return `${S}<div class="navbar"><span class="back">‹ 返回</span><span class="title">艺人</span><span class="right">⋯</span></div><div class="content"><div class="scroll"><div class="artist-hero"><div class="avatar artist-avatar" style="background:linear-gradient(145deg,#ff9174,#c3325a 55%,#3e225d)">周</div><h2>周杰伦</h2><p>3 张专辑 · 32 首歌</p><small>华语流行 · 最近播放 18 次</small></div></div><div class="detail-actions"><div class="primary">▶ &nbsp;播放</div><div class="secondary">⇄ &nbsp;随机播放</div></div><div class="scroll"><div class="sec-head"><h2>专辑</h2><span>查看全部</span></div><div class="hscroll"><div class="amin"><div class="art a"><span>叶惠美</span></div><strong>叶惠美</strong><span>2003</span></div><div class="amin"><div class="art e"><span>萧邦</span></div><strong>十一月的萧邦</strong><span>2005</span></div><div class="amin"><div class="art f"><span>范特西</span></div><strong>范特西</strong><span>2001</span></div></div><div class="sec-head"><h2>热门歌曲</h2></div>${track('1','晴天','叶惠美','4:29','a',true)}${track('2','夜曲','十一月的萧邦','3:46','e')}${track('3','七里香','七里香','4:59','b')}</div><div class="homebar"></div></div>`}
+function playlists(){return `${S}<div class="content"><div class="scroll"><div class="topline"><h1 class="page-title">播放列表</h1><div class="right" style="color:var(--accent-ink);font-size:13px;font-weight:740;padding-top:8px">+ 新建</div></div><div style="height:5px"></div><div class="plrow"><div class="art a"><span>谣</span></div><div class="tcopy"><strong>民谣</strong><span>19 首 · 1 小时 27 分钟</span></div><span class="chev">›</span></div><div class="plrow"><div class="art b"><span>歌</span></div><div class="tcopy"><strong>张三的歌</strong><span>1 首 · 4 分钟</span></div><span class="chev">›</span></div><div class="plrow"><div class="art c"><span>外</span></div><div class="tcopy"><strong>外文</strong><span>11 首 · 45 分钟</span></div><span class="chev">›</span></div><div class="plrow"><div class="art d"><span>♥</span></div><div class="tcopy"><strong>我喜欢</strong><span>收藏的歌曲会出现在这里</span></div><span class="chev">›</span></div></div><div class="backline">‹ 返回资料库</div><div class="homebar"></div></div>`}
+function playlistDetail(){return `${S}<div class="navbar"><span class="back">‹ 返回</span><span class="title">播放列表</span><span class="right">⋯</span></div><div class="content"><div class="scroll"><div class="playlist-hero"><div class="mosaic"><i class="a"></i><i class="b"></i><i class="c"></i><i class="d"></i></div><div><h2>民谣</h2><p>19 首 · 1 小时 27 分钟<br>更新于今天</p><small>▶ 播放全部</small></div></div><div class="seg"><span class="on">歌曲</span><span>专辑</span><span>艺人</span></div><div class="sec-head"><h2>歌曲</h2><span>19 首</span></div>${track('1','阿刁','赵雷 · 无法长大','4:52','a',true)}${track('2','春风十里','鹿先森乐队 · 所有的酒，都不如你','4:48','b')}${track('3','那些花儿','朴树 · 我去 2000 年','4:54','c')}${track('4','给自己的歌','李宗盛 · 南下专线','4:37','d')}${track('5','旅行','许巍 · 每一刻都是崭新的','4:28','e')}</div><div class="homebar"></div></div>`}
+function nowPlaying(){return `${S}<div class="np"><div class="np-top"><span>⌄</span><b>正在播放</b><span>⋯</span></div><div class="art np-cover a"><span>叶惠美</span></div><div class="np-meta"><h2>晴天</h2><p>周杰伦 · 叶惠美</p></div><div class="np-progress"><div class="np-bar"><i></i><b></b></div><div class="np-times"><span>1:12</span><span>-3:17</span></div></div><div class="np-controls"><span>⏮</span><span class="np-play">▶</span><span>⏭</span></div><div class="np-tools"><span>⤨</span><span>↻</span><span class="on">♫</span><span>☷</span></div><div class="np-source">24BIT / 96 KHZ · LOCAL PLAYBACK</div></div><div class="homebar"></div>`}
+function lyrics(){return `${S}<div class="np"><div class="np-top"><span>⌄</span><b>正在播放</b><span>⋯</span></div><div class="lyrics-top"><div class="art a"></div><div><strong>晴天</strong><span>周杰伦 · 叶惠美</span></div><div style="margin-left:auto;color:var(--accent-ink)">☆</div></div><div class="lyrics-body"><p>故事的小黄花</p><p class="near">从出生那年就飘着</p><p class="cur">童年的荡秋千</p><p class="near">随记忆一直晃到现在</p><p>Re So So Si Do Si La</p><p>So La Si Si Si Si La Si La So</p></div><div class="np-progress"><div class="np-bar"><i></i><b></b></div><div class="np-times"><span>1:12</span><span>-3:17</span></div></div><div class="lyrics-ctrl"><span>⏮</span><span class="play">▶</span><span>⏭</span></div></div><div class="homebar"></div>`}
+function queue(){return `${S}<div class="navbar"><span class="back">‹ 返回</span><span class="title">播放队列 · 161 首</span><span class="right">随机</span></div><div class="content"><div class="scroll"><div class="qnow"><div class="art a"></div><div><strong>正在播放 · 晴天</strong><span>周杰伦 · 叶惠美</span></div><span class="eq">▮▮▮</span></div><div class="list-info"><span><b>接下来</b></span><span>长按拖动排序</span></div>
+${[['1','海阔天空','Beyond','b'],['2','富士山下','陈奕迅','c'],['3','渡口','蔡琴','d'],['4','平凡之路','朴树','e'],['5','夜曲','周杰伦','f'],['6','七里香','周杰伦','a']].map(x=>`<div class="qrow"><span class="qn">${x[0]}</span><div class="art ${x[3]}"></div><div class="tcopy"><div class="ttitle">${x[1]}</div><div class="tmeta">${x[2]}</div></div><span class="drag">☷</span></div>`).join('')}
+</div><div class="homebar"></div></div>`}
+function settings(){return `${S}<div class="navbar"><span class="back">‹ 返回</span><span class="title">设置</span><span class="right"></span></div><div class="content"><div class="scroll"><div class="set-card"><div class="head"><strong>曲库</strong><span>161 首已就绪</span></div><div class="mini-stats"><div><b>161</b><span>歌曲</span></div><div><b>151</b><span>专辑</span></div><div><b>94</b><span>艺人</span></div><div><b>14.5</b><span>GB</span></div></div></div>
+<div class="set-card"><div class="set-row"><div class="sicon">▣</div><div class="tcopy"><strong>音乐文件夹</strong><span>Music · 161 个音频文件</span></div><span class="go">更改</span></div><div class="set-row"><div class="sicon">⇄</div><div class="tcopy"><strong>数据备份</strong><span>播放列表、收藏、播放次数</span></div><span class="go">导出 / 导入</span></div></div>
+<div class="set-card"><div class="set-row"><div class="sicon">✎</div><div class="tcopy"><strong>直接写入音频标签</strong><span>SAF 之外，可选所有文件权限</span></div><span class="go">去开启</span></div><div class="set-row"><div class="sicon">◉</div><div class="tcopy"><strong>响度均衡</strong><span>保持 bit-perfect 原样输出</span></div><span class="toggle"></span></div><div class="set-row"><div class="sicon">▷</div><div class="tcopy"><strong>兼容模式</strong><span>使用系统播放器兜底</span></div><span class="toggle"></span></div></div>
+<div class="set-card"><div class="set-row"><div class="sicon">↻</div><div class="tcopy"><strong>重新扫描曲库</strong><span>重新读取音频、歌词与封面</span></div><span class="go">扫描</span></div><div class="set-row"><div class="sicon">ⓘ</div><div class="tcopy"><strong>Duole Music</strong><span>0.18 · 纯本地音乐播放器</span></div><span class="go">关于</span></div></div>
+</div><div class="homebar"></div></div>`}
+function permission(){return `${S}<div class="content"><div class="perm"><div class="perm-icon">♫</div><h2>选择你的音乐文件夹</h2><p>Duole Music 只读取你授权的音乐目录，不扫描其他位置，也不会上传任何文件。</p><div class="perm-points"><div><span>✓</span>音频、同名歌词与封面</div><div><span>✓</span>SAF 单目录授权，权限最小</div><div><span>✓</span>离线可用，不联网也能播放</div></div><div class="primary">选择音乐文件夹</div><small>这个选择只需一次，以后启动不会反复询问。</small></div><div class="homebar"></div></div>`}
+function guide(){return `${S}<div class="content"><div class="navbar"><span class="back">‹ 返回</span><span class="title">在线音乐</span><span class="right">✓</span></div><div class="guide"><div class="ghero"><div class="gbrand">24<span>BIT</span>.NET</div><div class="gtag">LOSSLESS MUSIC</div><div class="gorb">♪</div><div class="gnum">24<span>bit</span></div><div class="gwave">${[24,50,76,44,94,62,32,80,100,66,40,84,50,28,72,38,56,25,46,30].map(h=>`<i style="height:${h}%"></i>`).join('')}</div></div><h2>验证一次，之后直接打开</h2><div class="desc">24bit.net 使用 Cloudflare 安全验证。首次验证由 Chrome 完成，Duole Music 不拦截、不绕过，也不保存任何登录信息。</div><div class="gsteps"><div class="gstep"><b>01</b><strong>Chrome 验证</strong><span>系统浏览器</span></div><div class="gstep"><b>02</b><strong>返回 Duole</strong><span>自动记住</span></div><div class="gstep"><b>03</b><strong>直接浏览</strong><span>搜索与下载</span></div></div><div class="gprimary">在 Chrome 中验证并打开</div><div class="gsecondary">我已完成验证，重新打开</div><div class="gnote"><b>验证由 24bit.net 提供。</b> Duole Music 只负责打开页面，不介入安全验证，也不抓取网页内容。</div></div><div class="homebar"></div></div>`}
+
+const pages=[
+ ['library','资料库首页','四宫格分类 + 紧凑 24bit 卡片 + 双列快捷操作 + 最近添加。'],
+ ['songs','歌曲','大标题、即时搜索、播放/随机操作和 RecyclerView 歌曲列表。'],
+ ['albums','专辑','两列封面网格与最近添加 / 标题 / 艺人排序。'],
+ ['artists','艺人','艺人头像列表、歌曲与专辑数量、进入艺人详情。'],
+ ['albumDetail','专辑详情','大封面、专辑信息、播放与随机操作、曲目列表。'],
+ ['artistDetail','艺人详情','圆形艺人头像、专辑横滑和热门歌曲。'],
+ ['playlists','播放列表','自建播放列表入口，恢复后的民谣 / 张三的歌 / 外文等。'],
+ ['playlistDetail','播放列表详情','歌单封面拼贴、统计信息与歌单内歌曲列表。'],
+ ['listen','聆听','继续聆听、四种本地 Mix 与最近播放；替代原来的分析页。'],
+ ['nowPlaying','正在播放 · 封面','全屏沉浸播放、专辑封面、进度、控制与工具按钮。'],
+ ['lyrics','正在播放 · 歌词','同一播放页的歌词模式，当前行高亮并保留底部控制。'],
+ ['queue','播放队列','当前曲目、接下来歌曲、长按拖动排序。'],
+ ['settings','设置','曲库概览、音乐文件夹、备份、音质与兼容选项。'],
+ ['permission','首次授权','首次启动只选择一次音乐文件夹，强调单目录最小权限。'],
+ ['guide','24bit 在线音乐','首次验证引导页；之后点击卡片直接打开 Chrome。']
+];
+const fn={library,songs,albums,artists,albumDetail,artistDetail,playlists,playlistDetail,listen,nowPlaying,lyrics,queue,settings,permission,guide};
+document.getElementById('grid').innerHTML=pages.map((p,i)=>`<article class="item"><div class="phone"><div class="screen">${fn[p[0]]()}</div></div><div class="caption"><div class="num">${String(i+1).padStart(2,'0')}</div><div><div class="cap-t">${p[1]}</div><div class="cap-d">${p[2]}</div></div></div></article>`).join('');
+</script>
+</body>
+</html>

@@ -117,4 +117,15 @@ public final class Prefs {
     public static void resetScanDirs(Context c) {
         prefs(c).edit().remove(KEY_DIRS).apply();
     }
+
+    // 24bit 在线音乐：首次点卡片先看引导页，之后直接交给 Chrome。
+    private static final String KEY_ONLINE_GUIDE = "online_chrome_started_v2";
+
+    public static boolean onlineChromeStarted(Context c) {
+        return prefs(c).getBoolean(KEY_ONLINE_GUIDE, false);
+    }
+
+    public static void setOnlineChromeStarted(Context c) {
+        prefs(c).edit().putBoolean(KEY_ONLINE_GUIDE, true).apply();
+    }
 }

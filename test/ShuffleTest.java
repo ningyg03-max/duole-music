@@ -80,6 +80,27 @@ public class ShuffleTest {
         for (Track x : q.list()) seen.add(x.title);
         check("10 首全部存在", 10, seen.size());
 
+        System.out.println("\n=== 关随机必须恢复进入随机前的顺序，而不是按路径重排 ===");
+        List<Track> custom = list(6);
+        java.util.Collections.reverse(custom);
+        Queue restore = new Queue(new Random(3));
+        restore.setList(custom, 2);
+        String originalOrder = "歌5,歌4,歌3,歌2,歌1,歌0";
+        check("初始顺序保持自定义顺序", originalOrder, order(restore));
+        restore.setShuffle(true);
+        restore.setShuffle(false);
+        check("关随机恢复自定义顺序", originalOrder, order(restore));
+        check("当前歌曲仍是随机前那首", "歌3", restore.current().title);
+
+        System.out.println("\n=== 顺序模式拖动重排后，关随机恢复重排后的稳定顺序 ===");
+        Queue moved = new Queue(new Random(4));
+        moved.setList(list(4), 0);
+        moved.moveItem(3, 0);
+        String movedOrder = order(moved);
+        moved.setShuffle(true);
+        moved.setShuffle(false);
+        check("恢复重排后的顺序", movedOrder, order(moved));
+
         System.out.println("\n=== setList 第三参数显式控制 ===");
         q = new Queue(new Random(1));
         q.setList(list(5), 2, false);

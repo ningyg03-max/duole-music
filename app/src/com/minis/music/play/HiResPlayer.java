@@ -349,7 +349,7 @@ public class HiResPlayer {
                 .build();
 
         AudioTrack old = track;
-        track = new AudioTrack.Builder()
+        AudioTrack created = new AudioTrack.Builder()
                 .setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
                         .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
@@ -358,6 +358,15 @@ public class HiResPlayer {
                 .setBufferSizeInBytes(bufBytes)
                 .setTransferMode(AudioTrack.MODE_STREAM)
                 .build();
+        if (created.getState() != AudioTrack.STATE_INITIALIZED) {
+            int state = created.getState();
+            try {
+                created.release();
+            } catch (Throwable ignored) {}
+            throw new IllegalStateException("AudioTrack 初始化失败 state=" + state
+                    + " rate=" + rate + " enc=" + enc);
+        }
+        track = created;
         if (old != null) {
             try {
                 old.release();
@@ -539,9 +548,17 @@ public class HiResPlayer {
      * 不在这里 release 是为了避免 prepare→release→prepare 的重复开销。
      */
     public void stopSilently() {
+        // 先通知解码线程退出，再碰 AudioTrack。反序会出现主线程 flush/stop
+        // 与解码线程 write 并发，严重时 write 永久阻塞或 native 崩溃。
         playing = false;
-        // 见 prepared 的注释：这里必须清掉，否则 isPrepared() 会撒谎
         prepared = false;
+        released = true;
+        Thread t = thread;
+        thread = null;
+        if (t != null) {
+            t.interrupt();
+            awaitQuietly(t, 800);
+        }
         try {
             if (track != null) {
                 track.pause();
@@ -549,18 +566,6 @@ public class HiResPlayer {
                 track.stop();
             }
         } catch (Throwable ignored) {}
-        // 让解码线程退出当前循环；prepare() 会重新起一个
-        released = true;
-        Thread t = thread;
-        thread = null;
-        if (t != null) {
-            t.interrupt();
-            try {
-                t.join(500);
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
-            }
-        }
     }
 
     /**
@@ -712,9 +717,11 @@ public class HiResPlayer {
                     readDecoderFormat();
                     createAudioTrack();
                     if (playing && track != null) {
-                        try {
-                            track.play();
-                        } catch (Throwable ignored) {}
+                        track.play();
+                        if (track.getPlayState() != AudioTrack.PLAYSTATE_PLAYING) {
+                            throw new IllegalStateException("AudioTrack.play 失败 state="
+                                    + track.getPlayState());
+                        }
                     }
                     continue;
                 }
@@ -723,14 +730,15 @@ public class HiResPlayer {
                 if ((bi.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                     outputDone = true;
                 }
+                boolean wrote = true;
                 if (bi.size > 0) {
                     ByteBuffer out = codec.getOutputBuffer(outIdx);
                     if (out != null) {
                         out.position(bi.offset);
                         out.limit(bi.offset + bi.size);
-                        writeToTrack(out, bi.size, pcmBuf);
+                        wrote = writeToTrack(out, bi.size, pcmBuf);
                         pcmBuf = reuse(pcmBuf, bi.size);
-                        if (needVolumeRamp) {
+                        if (wrote && needVolumeRamp) {
                             // 第一块数据已经进去了，可以出声了
                             needVolumeRamp = false;
                             try {
@@ -740,10 +748,15 @@ public class HiResPlayer {
                     }
                 }
                 codec.releaseOutputBuffer(outIdx, false);
+                if (!wrote) break;
             } catch (Throwable e) {
                 if (!released && !seekRequested) {
+                    playing = false;
                     Log.w(TAG, "decode error", e);
-                    if (listener != null) listener.onError("解码失败：" + e.getMessage());
+                    // ★ 必须回主线程再通知服务层：onError 会切到 MediaPlayer 并操作通知。
+                    //   以前在这里直接 listener.onError，会在解码线程里操作 MediaPlayer。
+                    fail("解码失败：" + (e.getMessage() == null
+                            ? e.getClass().getSimpleName() : e.getMessage()));
                 }
                 break;
             }
@@ -782,35 +795,68 @@ public class HiResPlayer {
      * 所以这里只做「把 ByteBuffer 拷出来直接写」，不做任何位深转换 ——
      * 转换一次就可能出错，而且毫无必要（AudioTrack 支持解码器的原生格式）。
      */
-    private void writeToTrack(ByteBuffer out, int size, byte[] buf) {
-        if (track == null) return;
+    private boolean writeToTrack(ByteBuffer out, int size, byte[] buf) {
+        if (track == null) return false;
         size = alignLength(size, info.encoding, info.channels);
-        if (size <= 0) return;
-        byte[] dst = reuse(buf, size);
-        out.get(dst, 0, size);
+        if (size <= 0) return true;
+        if (buf == null || buf.length < size) buf = new byte[size];
+        out.get(buf, 0, size);
 
         // 响度均衡：在写进 AudioTrack 之前对样本做增益。
         // 放在这里是因为它是**唯一**的 PCM 出口 —— 所有解码输出都经过它。
         if (gainLinear != 1f) {
             try {
-                PcmGain.apply(dst, size, gainLinear, info.encoding);
+                PcmGain.apply(buf, size, gainLinear, info.encoding);
             } catch (Throwable ignored) {
                 // 增益出错绝不能影响播放，退化成原样输出
             }
         }
 
+        // ★ 用 WRITE_NON_BLOCKING，绝不把解码线程永久卡在 native write。
+        //   缓冲满时返回 0，稍等后重试；返回负错误码时立刻上报并回退 MediaPlayer。
+        //   暂停期间保留剩余数据，恢复后继续写，不会丢半块 PCM 或制造爆音。
         if (info.encoding == AudioFormat.ENCODING_PCM_FLOAT) {
-            // float 需要按 float 数组写
             float[] floats = new float[size / 4];
-            ByteBuffer.wrap(dst, 0, size).order(ByteOrder.nativeOrder())
+            ByteBuffer.wrap(buf, 0, size).order(ByteOrder.nativeOrder())
                     .asFloatBuffer().get(floats, 0, floats.length);
-            track.write(floats, 0, floats.length, AudioTrack.WRITE_BLOCKING);
-        } else if (info.encoding == AudioFormat.ENCODING_PCM_8BIT) {
-            track.write(dst, 0, size);
+            int done = 0;
+            while (done < floats.length) {
+                if (released) return false;
+                if (seekRequested) return true;   // 放弃当前块，循环顶部会执行 seek
+                if (!playing) {
+                    sleep(5);
+                    continue;
+                }
+                int n = track.write(floats, done, floats.length - done,
+                        AudioTrack.WRITE_NON_BLOCKING);
+                if (n < 0) throw audioWriteError(n);
+                if (n == 0) sleep(2);
+                else done += n;
+            }
         } else {
-            // 16bit / 24bit packed / 32bit 都可以按字节写
-            track.write(dst, 0, size);
+            int done = 0;
+            while (done < size) {
+                if (released) return false;
+                if (seekRequested) return true;
+                if (!playing) {
+                    sleep(5);
+                    continue;
+                }
+                int n = track.write(buf, done, size - done, AudioTrack.WRITE_NON_BLOCKING);
+                if (n < 0) throw audioWriteError(n);
+                if (n == 0) sleep(2);
+                else done += n;
+            }
         }
+        return true;
+    }
+
+    private IllegalStateException audioWriteError(int code) {
+        int state = -1;
+        try {
+            state = track == null ? -2 : track.getState();
+        } catch (Throwable ignored) {}
+        return new IllegalStateException("AudioTrack 写入失败 code=" + code + " state=" + state);
     }
 
     /** 读解码器真实输出格式（采样率 / 声道 / 编码） */
@@ -847,6 +893,18 @@ public class HiResPlayer {
         } catch (InterruptedException ignored) {}
     }
 
+    private static void awaitQuietly(Thread t, long timeoutMs) {
+        if (t == null) return;
+        try {
+            t.join(timeoutMs);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        if (t.isAlive()) {
+            Log.w(TAG, "decode thread did not stop in " + timeoutMs + "ms");
+        }
+    }
+
     public void release() {
         released = true;
         playing = false;
@@ -860,11 +918,7 @@ public class HiResPlayer {
         thread = null;
         if (t != null) {
             t.interrupt();
-            try {
-                t.join(600);        // 最多等 600ms，超时也不死等
-            } catch (InterruptedException ignored) {
-                Thread.currentThread().interrupt();
-            }
+            awaitQuietly(t, 800);
         }
 
         try {

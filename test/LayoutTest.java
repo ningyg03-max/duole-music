@@ -26,12 +26,12 @@ public class LayoutTest {
     }
 
     public static void main(String[] a) throws Exception {
-        System.out.println("=== 字号层级（30 / 24 / 23 / 22 sp @ density 2.75）===");
+        System.out.println("=== 字号层级（30 / 22 / 21 / 20 sp @ density 2.75）===");
         float d = 2.75f;
         check("当前行 30sp", 30 * 2.75, LyricsView.textSizePx(0, d));
-        check("相邻行 24sp", 24 * 2.75, LyricsView.textSizePx(1, d));
-        check("第2行 23sp（中间档）", 23 * 2.75, LyricsView.textSizePx(2, d));
-        check("更远 22sp", 22 * 2.75, LyricsView.textSizePx(5, d));
+        check("相邻行 22sp", 22 * 2.75, LyricsView.textSizePx(1, d));
+        check("第2行 21sp（中间档）", 21 * 2.75, LyricsView.textSizePx(2, d));
+        check("更远 20sp", 20 * 2.75, LyricsView.textSizePx(5, d));
         // 当前行必须明显大于上下文（>= 6sp），否则没有聚焦感
         float gap = LyricsView.textSizePx(0, d) - LyricsView.textSizePx(1, d);
         check("当前行与相邻行差距 >= 6sp", true, gap >= 6 * d - 0.01f);
@@ -73,11 +73,11 @@ public class LayoutTest {
         System.out.println("\n=== 常量与参考截图一致 ===");
         Class<?> c = LyricsView.class;
         check("当前行字号常量 30sp", 30f, getStatic(c, "CUR_SP"));
-        check("相邻行字号常量 24sp", 24f, getStatic(c, "OTHER_SP"));
-        check("远端行字号常量 22sp", 22f, getStatic(c, "FAR_SP"));
-        check("句间距 26dp（原来 44 太松散）", 26f, getStatic(c, "GAP_DP"));
-        check("左右边距 30dp", 30f, getStatic(c, "PAD_DP"));
-        check("当前行定位 42%", 0.42f, getStatic(c, "FOCUS_RATIO"));
+        check("相邻行字号常量 22sp", 22f, getStatic(c, "OTHER_SP"));
+        check("远端行字号常量 20sp", 20f, getStatic(c, "FAR_SP"));
+        check("句间距 24dp", 24f, getStatic(c, "GAP_DP"));
+        check("左右边距 24dp", 24f, getStatic(c, "PAD_DP"));
+        check("当前行定位 36%", 0.36f, getStatic(c, "FOCUS_RATIO"));
 
         System.out.println("\n----------------------------------------");
         System.out.println("通过 " + pass + " · 失败 " + fail);

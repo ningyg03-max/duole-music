@@ -12,38 +12,30 @@
 set -e
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+cd "$ROOT"
+SUFFIX="${1:-p9}"
+if [ -d "$ROOT/.toolchain/python" ]; then
+    PYTHONPATH="$ROOT/.toolchain/python${PYTHONPATH:+:$PYTHONPATH}"
+    export PYTHONPATH
+fi
 APP="$ROOT/app"
 OUT="$ROOT/out"
 LIBW="$ROOT/work"
 
-JAVA=/usr/lib/jvm/java-17-openjdk/bin/java
-JAVAC=/usr/lib/jvm/java-17-openjdk/bin/javac
-AAPT2="/usr/bin/qemu-x86_64 /opt/tools/aapt2_x86_64"
-ANDROID_JAR=/opt/tools/android.jar
-D8_JAR=/opt/tools/d8/d8.jar
-APKSIGNER=/opt/tools/apksigner.jar
-# 用自己的证书而不是 Android Debug。
-# Debug 证书是公开的（androiddebugkey / android），所有机器都能签，
-# 用它签的包在 Samsung Auto Blocker 看来就是"不受信来源"，容易被标记。
-if [ -f /opt/tools/duole.keystore ]; then
-    KEYSTORE=/opt/tools/duole.keystore
-    KS_ALIAS=duolemusic
-    # 签名密码不写死在仓库里（这个仓库是公开的）。
-    # 优先读环境变量 DOULE_KS_PASS，其次读项目根的 .kspass 文件（已 gitignore）。
-    KS_PASS="${DOULE_KS_PASS:-}"
-    if [ -z "$KS_PASS" ] && [ -f "$ROOT/.kspass" ]; then
-        KS_PASS=$(cat "$ROOT/.kspass")
+# 路径均可由环境变量覆盖；兼容旧 /opt/tools，也支持标准 Android SDK。
+. "$ROOT/toolchain.sh"
+resolve_java
+resolve_android_jar
+resolve_build_tools
+resolve_signing
+APKSIGNER="$APKSIGNER_JAR"
+run_aapt2() {
+    if [ -n "${AAPT2_PREFIX:-}" ]; then
+        "$AAPT2_PREFIX" "$AAPT2_BIN" "$@"
+    else
+        "$AAPT2_BIN" "$@"
     fi
-    if [ -z "$KS_PASS" ]; then
-        echo "✗ 缺少签名密码：设置环境变量 DOULE_KS_PASS，或在项目根放一个 .kspass 文件"
-        exit 1
-    fi
-else
-    KEYSTORE=/opt/tools/debug.keystore
-    KS_ALIAS=androiddebugkey
-    KS_PASS=android
-fi
-ZIPALIGN=/opt/tools/zipalign.py
+}
 
 # ---------------------------------------------------------------- 0. 内存预检
 #
@@ -61,10 +53,15 @@ else
     NEED_MB=600
 fi
 
-AVAIL_MB=$(awk '/MemAvailable:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)
-SWAP_USED=$(awk '/SwapTotal:/ {t=$2} /SwapFree:/ {f=$2} END {printf "%d", (t-f)/1024}' /proc/meminfo 2>/dev/null || echo 0)
-
-echo "[0/7] 内存预检：可用 ${AVAIL_MB}MB / 需要 ${NEED_MB}MB（swap 已用 ${SWAP_USED}MB）"
+if [ -r /proc/meminfo ]; then
+    AVAIL_MB=$(awk '/MemAvailable:/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 0)
+    SWAP_USED=$(awk '/SwapTotal:/ {t=$2} /SwapFree:/ {f=$2} END {printf "%d", (t-f)/1024}' /proc/meminfo 2>/dev/null || echo 0)
+    echo "[0/7] 内存预检：可用 ${AVAIL_MB}MB / 需要 ${NEED_MB}MB（swap 已用 ${SWAP_USED}MB）"
+else
+    AVAIL_MB=99999
+    SWAP_USED=0
+    echo "[0/7] 内存预检：非 Linux 环境，跳过 /proc/meminfo 检查"
+fi
 
 if [ "$AVAIL_MB" -lt "$NEED_MB" ]; then
     echo ""
@@ -112,7 +109,7 @@ if [ "$USE_LIBS" = "1" ]; then
         src="$d/res"
         [ -d "$src" ] || src="$d"
         if [ ! -f "$target" ] || [ -n "$(find "$src" -newer "$target" 2>/dev/null | head -1)" ]; then
-            $AAPT2 compile --dir "$src" -o "$target" 2>/dev/null || true
+            run_aapt2 compile --dir "$src" -o "$target" 2>/dev/null || true
         fi
     done
     # 空壳 jar 检查：Kotlin Multiplatform 版的 androidx 库（如 annotation:1.7.1、
@@ -150,18 +147,16 @@ fi
 
 # ---------------------------------------------------------------- 2. app 资源
 echo "[2/7] aapt2 compile (app)"
-$AAPT2 compile --dir "$APP/res" -o "$OUT/res/res.zip"
+run_aapt2 compile --dir "$APP/res" -o "$OUT/res/res.zip"
 
 # ---------------------------------------------------------------- 3. link
 echo "[3/7] aapt2 link (+R.java + 符号表)"
 if [ "$USE_LIBS" = "1" ]; then
-    LIBS_ZIPS=$(ls "$LIBRES"/*.zip 2>/dev/null | tr '\n' ' ')
     # --extra-packages:让 aapt2 按最终资源 ID 为每个 AndroidX 包生成 R.java，
     # 包含 styleable 数组（AAR 的 classes.jar 里没有 R 类，必须这样补）。
-    # 自己从符号表造 R 会漏掉 styleable（它是 int[] 不是 int）→ 运行时 NoSuchFieldError。
-    # 每行一个包名 → **冒号**分隔（aapt2 用 ':' 不用 ','）
+    # 路径可能含空格，因此用 positional parameters 组装参数，禁止未加引号的 $VAR 拼接。
     EXTRA=$(tr '\n' ':' < "$ROOT/libs/packages.txt" 2>/dev/null | sed 's/::*/:/g; s/:$//; s/^://')
-    $AAPT2 link -o "$OUT/base.apk" \
+    set -- -o "$OUT/base.apk" \
         -I "$ANDROID_JAR" \
         --manifest "$APP/AndroidManifest.xml" \
         --java "$OUT/gen" \
@@ -169,9 +164,13 @@ if [ "$USE_LIBS" = "1" ]; then
         --output-text-symbols "$OUT/symbols.txt" \
         --min-sdk-version 26 --target-sdk-version 34 \
         --auto-add-overlay \
-        "$OUT/res/res.zip" $LIBS_ZIPS
+        "$OUT/res/res.zip"
+    for f in "$LIBRES"/*.zip; do
+        [ -f "$f" ] && set -- "$@" "$f"
+    done
+    run_aapt2 link "$@"
 else
-    $AAPT2 link -o "$OUT/base.apk" \
+    run_aapt2 link -o "$OUT/base.apk" \
         -I "$ANDROID_JAR" \
         --manifest "$APP/AndroidManifest.xml" \
         --java "$OUT/gen" \
@@ -190,9 +189,17 @@ CP=""
 if [ "$USE_LIBS" = "1" ]; then
     CP=$(ls "$LIBJARS"/*.jar 2>/dev/null | tr '\n' ':')
 fi
-SRCS=$(find "$APP/src" "$OUT/gen" -name "*.java")
-$JAVAC -source 8 -target 8 -nowarn -encoding UTF-8 \
-    -bootclasspath "$ANDROID_JAR" -cp "$CP" -d "$OUT/classes" $SRCS 2>&1 \
+python3 - "$APP/src" "$OUT/gen" "$OUT/sources.txt" <<'PY'
+import pathlib, sys
+paths = []
+for root in sys.argv[1:3]:
+    paths.extend(str(p) for p in sorted(pathlib.Path(root).rglob('*.java')))
+with open(sys.argv[3], 'w', encoding='utf-8') as f:
+    for p in paths:
+        f.write('"' + p.replace('\\', '\\\\').replace('"', '\\"') + '"\n')
+PY
+"$JAVAC" -source 8 -target 8 -nowarn -encoding UTF-8 \
+    -bootclasspath "$ANDROID_JAR" -cp "$CP" -d "$OUT/classes" @"$OUT/sources.txt" 2>&1 \
     | grep -v "^Note:" || true
 
 if [ ! -f "$OUT/classes/com/minis/music/MainActivity.class" ]; then
@@ -208,28 +215,39 @@ fi
 # 适合"只想快速验证改动"的场景。正式出包仍走 R8。
 if [ "$USE_LIBS" = "1" ] && [ "${SKIP_R8:-0}" != "1" ]; then
     echo "[6/7] R8 (shrink + minify) -> classes.dex"
-    CLS=$(find "$OUT/classes" -name "*.class")
-    JARS=$(ls "$LIBJARS"/*.jar | tr '\n' ' ')
     rm -rf "$OUT/r8out"; mkdir -p "$OUT/r8out"
-    $JAVA -Xmx1500m -cp "$D8_JAR" com.android.tools.r8.R8 \
+    python3 - "$ROOT" "$OUT/classes" "$LIBJARS" "$OUT/r8-inputs.txt" <<'PY'
+import os, pathlib, sys
+root = sys.argv[1]
+items = sorted(str(p) for p in pathlib.Path(sys.argv[2]).rglob('*.class'))
+items += sorted(str(p) for p in pathlib.Path(sys.argv[3]).glob('*.jar'))
+with open(sys.argv[4], 'w', encoding='utf-8') as f:
+    for p in items:
+        f.write(os.path.relpath(p, root) + '\n')
+PY
+    "$JAVA" -Xmx1500m -cp "$D8_JAR" com.android.tools.r8.R8 \
         --release --min-api 26 --lib "$ANDROID_JAR" \
         --pg-conf "$ROOT/proguard-rules.txt" \
         --pg-map-output "$OUT/mapping.txt" \
-        --output "$OUT/r8out" $CLS $JARS 2>&1 | grep -v 'Warning: Resource' || true
+        --output "$OUT/r8out" @"$OUT/r8-inputs.txt" 2>&1 | grep -v 'Warning: Resource' || true
     cp "$OUT/r8out/classes.dex" "$OUT/classes.dex"
 else
     echo "[6/7] d8 -> classes.dex$([ "${SKIP_R8:-0}" = "1" ] && echo "（跳过 R8）")"
     # ★ d8 也必须把依赖 jar 一起传进去，否则 androidx.* 不会进 dex，
     #   运行时 XML 里 inflate RecyclerView 会 ClassNotFoundException ——
     #   表现就是"一闪而过"直接闪退（用户装过一次 d8 版就踩到了）。
-    CLS_D8=$(find "$OUT/classes" -name "*.class")
-    JARS_D8=""
-    if [ "$USE_LIBS" = "1" ]; then
-        JARS_D8=$(ls "$LIBJARS"/*.jar | tr '\n' ' ')
-    fi
-    $JAVA -Xmx1500m -cp "$D8_JAR" com.android.tools.r8.D8 \
-        --min-api 26 --lib "$ANDROID_JAR" --output "$OUT" \
-        $CLS_D8 $JARS_D8
+    python3 - "$ROOT" "$OUT/classes" "$LIBJARS" "$USE_LIBS" "$OUT/d8-inputs.txt" <<'PY'
+import os, pathlib, sys
+root = sys.argv[1]
+items = sorted(str(p) for p in pathlib.Path(sys.argv[2]).rglob('*.class'))
+if sys.argv[4] == '1':
+    items += sorted(str(p) for p in pathlib.Path(sys.argv[3]).glob('*.jar'))
+with open(sys.argv[5], 'w', encoding='utf-8') as f:
+    for p in items:
+        f.write(os.path.relpath(p, root) + '\n')
+PY
+    "$JAVA" -Xmx1500m -cp "$D8_JAR" com.android.tools.r8.D8 \
+        --min-api 26 --lib "$ANDROID_JAR" --output "$OUT" @"$OUT/d8-inputs.txt"
 fi
 ls -la "$OUT/classes.dex" | awk '{print "      " $5 " 字节"}'
 
@@ -242,25 +260,38 @@ shutil.copy(os.path.join(out, 'base.apk'), os.path.join(out, 'withdex.apk'))
 with zipfile.ZipFile(os.path.join(out, 'withdex.apk'), 'a', zipfile.ZIP_DEFLATED) as z:
     z.write(os.path.join(out, 'classes.dex'), 'classes.dex')
 PY
-python3 "$ZIPALIGN" "$OUT/withdex.apk" "$OUT/aligned.apk" > /dev/null
+if [ -n "${ZIPALIGN_BIN:-}" ]; then
+    "$ZIPALIGN_BIN" -f 4 "$OUT/withdex.apk" "$OUT/aligned.apk" > /dev/null
+else
+    python3 "$ZIPALIGN_PY" "$OUT/withdex.apk" "$OUT/aligned.apk" > /dev/null
+fi
 
-NAME="DuoleMusic-${1:-p9}.apk"
-$JAVA -jar "$APKSIGNER" sign \
+NAME="DuoleMusic-${SUFFIX}.apk"
+"$JAVA" -jar "$APKSIGNER" sign \
     --ks "$KEYSTORE" --ks-pass pass:$KS_PASS --key-pass pass:$KS_PASS \
     --ks-key-alias $KS_ALIAS \
     --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true \
     --out "$OUT/$NAME" "$OUT/aligned.apk"
 
-$JAVA -jar "$APKSIGNER" verify "$OUT/$NAME" && echo "签名 OK"
+"$JAVA" -jar "$APKSIGNER" verify "$OUT/$NAME" && echo "签名 OK"
 
 # 产物自检：R8 裁剪后必需功能是否还在（编译期看不出来，只有这一步能抓）
 if [ -f "$ROOT/tools/verifyapk.py" ]; then
     echo "--- 产物自检 ---"
-    python3 "$ROOT/tools/verifyapk.py" "$OUT/$NAME" "$OUT/mapping.txt" | tail -4
+    if ! python3 "$ROOT/tools/verifyapk.py" "$OUT/$NAME" "$OUT/mapping.txt" > "$OUT/verify.log"; then
+        tail -20 "$OUT/verify.log"
+        echo "!! 产物自检失败"
+        exit 1
+    fi
+    tail -4 "$OUT/verify.log"
     # 缺失依赖扫描：手动管依赖时最容易漏库，漏了就是运行时 NoClassDefFoundError。
-    # 一次把所有缺失列出来，不用一个一个试。
     echo "--- 缺失依赖 ---"
-    python3 "$ROOT/tools/missingdeps.py" "$OUT/$NAME" | tail -12
+    if ! python3 "$ROOT/tools/missingdeps.py" "$OUT/$NAME" > "$OUT/missingdeps.log"; then
+        tail -20 "$OUT/missingdeps.log"
+        echo "!! 缺失依赖检查失败"
+        exit 1
+    fi
+    tail -12 "$OUT/missingdeps.log"
 
     # 硬检查：dex 里必须真有 androidx 的类。
     # d8 分支曾经漏传依赖 jar，导致包能装、一开就 ClassNotFoundException 闪退。
@@ -290,10 +321,16 @@ PY
     # 以前只能靠用户装机反馈。
     echo "--- 布局自查 ---"
     mkdir -p "$OUT/layouts"
+    if ! python3 -c 'import PIL' >/dev/null 2>&1; then
+        echo "  !! 缺少 Pillow，无法生成布局线框图。运行 sh scripts/setup-python-deps.sh"
+        exit 1
+    fi
     for f in "$APP"/res/layout/*.xml; do
         n=$(basename "$f" .xml)
+        # 布局线框图是启发式检查：列出可疑越界，但不让未经真机验证的估算阻断构建。
         python3 "$ROOT/tools/renderlayout.py" "$f" "$OUT/layouts/$n.png" \
-                --width 1080 --height 2340 2>&1 | grep -v '已渲染' | sed "s/^/  [$n] /"
+                --width 1080 --height 2340 > "$OUT/layouts/$n.log" 2>&1 || true
+        cat "$OUT/layouts/$n.log" | sed "s/^/  [$n] /"
     done
     echo "      线框图: $OUT/layouts/（越界问题会在上面列出）"
 fi

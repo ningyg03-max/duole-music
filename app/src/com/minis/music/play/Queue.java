@@ -19,6 +19,8 @@ public class Queue {
     public static final int REPEAT_ONE = 2;
 
     private final List<Track> order = new ArrayList<>();
+    /** 未随机时的稳定顺序；关闭随机时恢复它，而不是按路径重新排序。 */
+    private final List<Track> original = new ArrayList<>();
     private final Random random;
     private int pos = -1;
     private boolean shuffle = false;
@@ -46,7 +48,11 @@ public class Queue {
      */
     public void setList(List<Track> tracks, int startIndex, boolean keepShuffle) {
         order.clear();
-        if (tracks != null) order.addAll(tracks);
+        original.clear();
+        if (tracks != null) {
+            order.addAll(tracks);
+            original.addAll(tracks);
+        }
         pos = (startIndex >= 0 && startIndex < order.size())
                 ? startIndex : (order.isEmpty() ? -1 : 0);
         shuffle = keepShuffle;
@@ -137,13 +143,21 @@ public class Queue {
             int idx = order.indexOf(cur);
             if (idx >= 0) pos = idx;
         }
+        // 非随机状态下的手动重排就是新的稳定顺序。
+        if (!shuffle) {
+            original.clear();
+            original.addAll(order);
+        }
         return pos;
     }
 
     /** 替换第 i 首（元信息补齐用，不改变顺序和位置） */
     public void replaceAt(int i, Track t) {
         if (t == null || i < 0 || i >= order.size()) return;
+        Track old = order.get(i);
         order.set(i, t);
+        int oi = identityIndex(original, old);
+        if (oi >= 0) original.set(oi, t);
     }
 
     /** 替换当前曲目对象（元信息补齐后用，不改变顺序和位置） */
@@ -151,7 +165,17 @@ public class Queue {
         if (t == null) return;
         int cur = index();
         if (cur < 0 || cur >= order.size()) return;
+        Track old = order.get(cur);
         order.set(cur, t);
+        int oi = identityIndex(original, old);
+        if (oi >= 0) original.set(oi, t);
+    }
+
+    private static int identityIndex(List<Track> list, Track target) {
+        for (int i = 0; i < list.size(); i++) {
+            if (list.get(i) == target) return i;
+        }
+        return target == null ? -1 : list.indexOf(target);
     }
 
     public Track jumpTo(int i) {
@@ -170,15 +194,25 @@ public class Queue {
         if (on) {
             applyShuffle();
         } else {
-            // 关随机时恢复原始顺序，并把指针挪到当前歌的新位置
+            // 关随机时恢复进入随机前的稳定顺序，当前歌曲保持不变。
             Track cur = current();
-            Collections.sort(order, new java.util.Comparator<Track>() {
-                @Override
-                public int compare(Track a, Track b) {
-                    return a.path.compareTo(b.path);
+            order.clear();
+            order.addAll(original);
+            int idx = identityIndex(order, cur);
+            if (idx < 0 && cur != null) {
+                // 极端情况：当前歌曲不在原始列表里（例如外部替换对象）。
+                for (int i = 0; i < order.size(); i++) {
+                    if (cur.path != null && cur.path.equals(order.get(i).path)) {
+                        idx = i;
+                        break;
+                    }
                 }
-            });
-            pos = cur == null ? -1 : order.indexOf(cur);
+                if (idx < 0) {
+                    order.add(cur);
+                    idx = order.size() - 1;
+                }
+            }
+            pos = cur == null ? (order.isEmpty() ? -1 : 0) : idx;
         }
     }
 

@@ -1,0 +1,550 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duole Music × 24bit — 在线音乐 UI 概念</title>
+<style>
+:root{
+  --canvas:#f2f2f5;
+  --canvas-2:#e9e9ee;
+  --ink:#0b0b0d;
+  --muted:#787880;
+  --muted-2:#a1a1aa;
+  --surface:#ffffff;
+  --surface-soft:#f2f2f7;
+  --surface-soft-2:#e9e9ef;
+  --line:rgba(0,0,0,.075);
+  --line-strong:rgba(0,0,0,.12);
+  --accent:#fa2d48;
+  --accent-soft:rgba(250,45,72,.10);
+  --teal:#28c7b7;
+  --green:#26b36a;
+  --green-soft:rgba(38,179,106,.11);
+  --shadow:0 34px 80px -28px rgba(21,21,28,.38), 0 10px 30px rgba(21,21,28,.10);
+  --phone:#0d0e11;
+  --stage-glow:rgba(250,45,72,.075);
+}
+body.dark{
+  --canvas:#09090c;
+  --canvas-2:#121218;
+  --ink:#f5f5f7;
+  --muted:#a0a0aa;
+  --muted-2:#707078;
+  --surface:#151519;
+  --surface-soft:#202026;
+  --surface-soft-2:#2b2b33;
+  --line:rgba(255,255,255,.085);
+  --line-strong:rgba(255,255,255,.15);
+  --accent:#fa2d48;
+  --accent-soft:rgba(250,45,72,.15);
+  --teal:#2bd1c0;
+  --green:#43d483;
+  --green-soft:rgba(67,212,131,.13);
+  --shadow:0 38px 90px -30px rgba(0,0,0,.85), 0 10px 34px rgba(0,0,0,.36);
+  --stage-glow:rgba(250,45,72,.13);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  min-height:100vh;
+  background:
+    radial-gradient(720px 480px at 16% 0%, var(--stage-glow), transparent 70%),
+    radial-gradient(640px 460px at 92% 12%, rgba(40,199,183,.065), transparent 72%),
+    var(--canvas);
+  color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","PingFang SC","Hiragino Sans GB","Microsoft YaHei",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+  transition:background .35s ease,color .35s ease;
+}
+body::before{
+  content:"";
+  position:fixed; inset:0; pointer-events:none; opacity:.28;
+  background-image:radial-gradient(circle at 1px 1px, var(--line-strong) 1px, transparent 1.2px);
+  background-size:22px 22px;
+  mask-image:linear-gradient(to bottom, black, transparent 68%);
+}
+.showcase{
+  width:1760px;
+  min-height:1140px;
+  margin:0 auto;
+  padding:54px 56px 58px;
+  position:relative;
+}
+.topbar{display:flex;align-items:flex-start;justify-content:space-between;gap:40px;margin-bottom:38px}
+.eyebrow{display:flex;align-items:center;gap:10px;font-size:13px;font-weight:700;letter-spacing:.13em;text-transform:uppercase;color:var(--accent);margin-bottom:13px}
+.eyebrow .dot{width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 5px var(--accent-soft)}
+h1{font-size:48px;line-height:1.05;letter-spacing:-.045em;margin:0;font-weight:780}
+h1 .thin{color:var(--muted);font-weight:520}
+.subtitle{font-size:16px;line-height:1.65;color:var(--muted);margin:15px 0 0;max-width:720px;letter-spacing:-.01em}
+.meta-panel{display:flex;flex-direction:column;align-items:flex-end;gap:13px;padding-top:7px}
+.pills{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.pill{border:1px solid var(--line);background:color-mix(in srgb,var(--surface) 82%,transparent);padding:8px 12px;border-radius:999px;font-size:12px;font-weight:650;color:var(--muted);backdrop-filter:blur(12px)}
+.pill.red{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 24%,transparent);background:var(--accent-soft)}
+.theme-toggle{appearance:none;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);padding:10px 15px;border-radius:13px;font:inherit;font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.05)}
+.theme-toggle svg{width:15px;height:15px}
+.phones{display:grid;grid-template-columns:repeat(4,360px);gap:34px;align-items:start;justify-content:center}
+.stage-item{min-width:0}
+.phone{
+  width:360px;height:780px;border-radius:54px;padding:9px;background:linear-gradient(145deg,#24252a,#0a0b0d 38%,#17181c);position:relative;box-shadow:var(--shadow);
+}
+.phone::before{content:"";position:absolute;inset:5px;border-radius:49px;border:1px solid rgba(255,255,255,.13);pointer-events:none;z-index:20}
+.phone::after{content:"";position:absolute;right:-2px;top:154px;width:3px;height:76px;border-radius:0 3px 3px 0;background:#2b2c31}
+.screen{width:100%;height:100%;border-radius:45px;overflow:hidden;position:relative;background:var(--surface);isolation:isolate;transition:background .35s ease}
+.screen.dark{--ink:#f5f5f7;--muted:#96969f;--surface-soft:rgba(255,255,255,.075);--surface-soft-2:rgba(255,255,255,.115);--line:rgba(255,255,255,.09);background:#0b0b0f;color:#f5f5f7}
+.island{position:absolute;z-index:30;top:17px;left:50%;transform:translateX(-50%);width:96px;height:27px;border-radius:20px;background:#000;box-shadow:inset 0 0 0 1px rgba(255,255,255,.03)}
+.island::after{content:"";position:absolute;right:12px;top:9px;width:8px;height:8px;border-radius:50%;background:#101522;box-shadow:inset 0 0 0 1px #1d2740}
+.statusbar{height:49px;padding:13px 24px 0 27px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:25;color:var(--ink);font-size:12px;font-weight:750;letter-spacing:.01em}
+.statusbar .icons{display:flex;align-items:center;gap:5px}
+.statusbar svg{display:block}
+.statusbar .signal{width:16px;height:11px}
+.statusbar .wifi{width:15px;height:11px}
+.statusbar .battery{width:23px;height:12px}
+.caption{display:flex;gap:14px;align-items:flex-start;padding:21px 10px 0}
+.caption-no{font-size:12px;font-weight:800;letter-spacing:.08em;color:var(--accent);padding-top:4px;min-width:26px}
+.caption-copy{flex:1;min-width:0}
+.caption-title{font-size:16px;line-height:1.2;font-weight:740;letter-spacing:-.015em}
+.caption-desc{font-size:12px;line-height:1.55;color:var(--muted);margin-top:6px}
+
+
+/* ========================= 01 资料库入口 ========================= */
+.lib{padding:0 18px}
+.lib-head{display:flex;align-items:flex-end;justify-content:space-between;padding:10px 2px 13px}
+.lib-title{font-size:34px;line-height:1;font-weight:790;letter-spacing:-.045em}
+.lib-action{width:36px;height:36px;border-radius:50%;background:var(--surface-soft);display:grid;place-items:center;color:var(--ink)}
+.lib-action svg{width:18px;height:18px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{height:79px;border-radius:19px;background:var(--surface-soft);padding:11px 13px 11px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden}
+.tile .ticon{width:27px;height:27px;border-radius:9px;display:grid;place-items:center;color:var(--accent);background:var(--accent-soft)}
+.tile:nth-child(2) .ticon{color:var(--teal);background:rgba(40,199,183,.12)}
+.tile:nth-child(3) .ticon{color:#5577ee;background:rgba(85,119,238,.11)}
+.tile:nth-child(4) .ticon{color:#ef7c3b;background:rgba(239,124,59,.11)}
+.tile svg{width:15px;height:15px}
+.tile-meta{display:flex;align-items:baseline;justify-content:space-between}
+.tile-name{font-size:13px;font-weight:680}
+.tile-count{font-size:10px;font-weight:650;color:var(--muted-2)}
+.online-card{margin-top:12px;height:183px;border-radius:24px;background:#101115;color:#f5f5f7;padding:16px 17px;position:relative;overflow:hidden;box-shadow:0 17px 30px -20px rgba(12,12,18,.8)}
+.online-card::before{content:"";position:absolute;width:190px;height:190px;border-radius:50%;right:-58px;top:-57px;background:radial-gradient(circle at 40% 40%,rgba(250,45,72,.65),rgba(250,45,72,.08) 54%,transparent 70%);filter:blur(2px)}
+.online-card::after{content:"";position:absolute;width:110px;height:110px;border-radius:50%;right:13px;bottom:-58px;background:rgba(40,199,183,.26);filter:blur(24px)}
+.online-badge{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:99px;background:rgba(255,255,255,.10);color:#ffffff;font-size:10px;font-weight:700;letter-spacing:.03em;position:relative;z-index:2;backdrop-filter:blur(8px)}
+.online-badge i{width:5px;height:5px;border-radius:50%;background:#ff5268;box-shadow:0 0 0 3px rgba(250,45,72,.18)}
+.online-title{font-size:22px;line-height:1.05;font-weight:770;letter-spacing:-.035em;margin-top:11px;position:relative;z-index:2}
+.online-sub{font-size:11px;line-height:1.45;color:rgba(245,245,247,.62);margin-top:5px;position:relative;z-index:2;max-width:196px}
+.online-open{position:absolute;left:17px;bottom:15px;height:30px;display:inline-flex;align-items:center;gap:6px;padding:0 11px;border-radius:99px;background:#fff;color:#111;font-size:11px;font-weight:750;z-index:3}
+.online-open svg{width:12px;height:12px}
+.vinyl{position:absolute;right:16px;top:38px;width:112px;height:112px;border-radius:50%;background:conic-gradient(from 210deg,#303139,#101115 18%,#22232a 32%,#0d0e11 49%,#2e2f37 64%,#0d0e11 80%,#303139);box-shadow:0 14px 30px rgba(0,0,0,.44),inset 0 0 0 1px rgba(255,255,255,.08);display:grid;place-items:center;z-index:1;transform:rotate(-16deg)}
+.vinyl::before{content:"";position:absolute;inset:10px;border-radius:50%;border:1px solid rgba(255,255,255,.08)}
+.vinyl::after{content:"";position:absolute;inset:24px;border-radius:50%;border:1px dashed rgba(255,255,255,.09)}
+.vinyl-core{width:43px;height:43px;border-radius:50%;background:linear-gradient(145deg,#ff4860,#e91e3e);display:grid;place-items:center;box-shadow:0 7px 16px rgba(250,45,72,.32)}
+.vinyl-core svg{width:20px;height:20px;color:#fff;margin-left:2px}
+.section-head{display:flex;align-items:center;justify-content:space-between;padding:17px 2px 8px}
+.section-title{font-size:18px;font-weight:750;letter-spacing:-.02em}
+.section-more{font-size:11px;color:var(--accent);font-weight:650}
+.recent{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.recent-card{min-width:0}
+.recent-cover{height:113px;border-radius:18px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.recent-cover.a{background:radial-gradient(circle at 72% 24%,rgba(255,255,255,.82),transparent 23%),linear-gradient(140deg,#ff8d6b,#d33255 43%,#3a235d 100%)}
+.recent-cover.b{background:radial-gradient(circle at 28% 26%,rgba(255,255,255,.7),transparent 20%),linear-gradient(140deg,#52bbd0,#386ca6 45%,#1b244b 100%)}
+.recent-cover .art-cn{position:absolute;left:12px;bottom:10px;color:rgba(255,255,255,.92);font-weight:800;font-size:19px;letter-spacing:.06em;text-shadow:0 2px 12px rgba(0,0,0,.2)}
+.recent-title{font-size:12px;font-weight:680;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recent-sub{font-size:10px;color:var(--muted);margin-top:2px}
+.tabbar{position:absolute;left:0;right:0;bottom:0;height:72px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(20px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);align-items:start;padding:8px 9px 0;z-index:15}
+.tab{display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--muted-2);font-size:9px;font-weight:650}
+.tab svg{width:20px;height:20px}
+.tab.active{color:var(--accent)}
+.home-indicator{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);width:105px;height:4px;border-radius:10px;background:var(--ink);opacity:.86;z-index:40}
+
+
+/* ========================= 02 一次性验证 ========================= */
+.verify{padding:0 18px;background:#0b0b0f;color:#f5f5f7;height:100%;position:relative;overflow:hidden}
+.verify::before{content:"";position:absolute;width:310px;height:310px;border-radius:50%;left:-140px;top:-150px;background:radial-gradient(circle,rgba(250,45,72,.21),transparent 68%);pointer-events:none}
+.verify::after{content:"";position:absolute;width:280px;height:280px;border-radius:50%;right:-150px;top:176px;background:radial-gradient(circle,rgba(40,199,183,.10),transparent 68%);pointer-events:none}
+.v-nav{height:54px;display:flex;align-items:center;justify-content:space-between;position:relative;z-index:2}
+.iconbtn{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.075);color:#f5f5f7;border:1px solid rgba(255,255,255,.06)}
+.iconbtn svg{width:18px;height:18px}
+.v-nav-title{font-size:14px;font-weight:720;letter-spacing:.01em}
+.hero24{height:236px;border-radius:29px;position:relative;overflow:hidden;background:#08090b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08),0 26px 48px -28px rgba(0,0,0,.9);isolation:isolate}
+.hero24::before{content:"";position:absolute;inset:-40%;background:conic-gradient(from 225deg at 55% 45%,transparent 0deg,rgba(250,45,72,.22) 48deg,transparent 104deg,rgba(40,199,183,.16) 176deg,transparent 232deg,rgba(250,45,72,.13) 310deg,transparent 360deg);filter:blur(22px);z-index:-1}
+.hero-top{display:flex;justify-content:space-between;align-items:center;padding:17px 18px 0}
+.brand24{font-size:14px;font-weight:800;letter-spacing:.09em}
+.brand24 span{color:#ff4d66}
+.hero-tag{font-size:9px;letter-spacing:.16em;color:rgba(255,255,255,.47);font-weight:700;border:1px solid rgba(255,255,255,.13);padding:5px 8px;border-radius:99px}
+.hero-num{position:absolute;left:17px;top:52px;font-size:122px;line-height:1;font-weight:850;letter-spacing:-.085em;color:#f7f7fa;text-shadow:0 18px 40px rgba(0,0,0,.4);z-index:2}
+.hero-num span{color:#ff4d66;font-size:58px;letter-spacing:-.105em;display:inline-block;transform:translateY(6px)}
+.wave{position:absolute;left:18px;right:18px;bottom:22px;height:42px;display:flex;align-items:center;gap:4px;opacity:.88}
+.wave i{display:block;flex:1;border-radius:10px;background:linear-gradient(to top,#fa2d48,#ff6a7e);min-height:5px;opacity:.84}
+.hero-glow{position:absolute;right:18px;top:64px;width:96px;height:96px;z-index:1;border-radius:50%;background:radial-gradient(circle at 38% 35%,#ff5268,#a80f2a 44%,#270812 72%);box-shadow:0 0 70px rgba(250,45,72,.35);display:grid;place-items:center}
+.hero-glow::before{content:"";position:absolute;inset:12px;border-radius:50%;border:1px solid rgba(255,255,255,.15)}
+.hero-glow svg{width:35px;height:35px;color:#fff;filter:drop-shadow(0 5px 8px rgba(0,0,0,.3))}
+.v-copy{position:relative;z-index:2;margin-top:25px}
+.v-title{font-size:25px;line-height:1.16;letter-spacing:-.035em;font-weight:780}
+.v-desc{font-size:12px;line-height:1.64;color:#96969f;margin-top:9px;max-width:290px}
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:17px;position:relative;z-index:2}
+.step{height:78px;border-radius:17px;background:rgba(255,255,255,.058);border:1px solid rgba(255,255,255,.065);padding:10px 10px;position:relative}
+.step b{display:inline-flex;width:21px;height:21px;border-radius:7px;background:rgba(250,45,72,.16);color:#ff5970;font-size:10px;align-items:center;justify-content:center;letter-spacing:.03em}
+.step strong{display:block;font-size:10.5px;line-height:1.35;margin-top:7px;font-weight:680;color:#ededf0}
+.step small{display:block;color:#6f6f79;font-size:9px;margin-top:2px}
+.primary-btn{margin-top:19px;width:100%;height:53px;border-radius:17px;background:linear-gradient(180deg,#ff4059,#ed2642);color:#fff;display:flex;align-items:center;justify-content:center;gap:9px;font-size:14px;font-weight:760;box-shadow:0 16px 30px -13px rgba(250,45,72,.65),inset 0 1px rgba(255,255,255,.22);letter-spacing:-.01em}
+.primary-btn svg{width:18px;height:18px}
+.secondary-btn{margin-top:10px;width:100%;height:47px;border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.035);color:#dedee3;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:680}
+.secondary-btn svg{width:15px;height:15px}
+.privacy-note{display:flex;align-items:flex-start;gap:9px;margin-top:16px;padding:0 5px;color:#64646e;font-size:9.5px;line-height:1.55;position:relative;z-index:2}
+.privacy-note svg{width:13px;height:13px;flex:none;margin-top:1px;color:#7e7e88}
+
+
+/* ========================= 03 嵌入浏览 ========================= */
+.browser{padding:0 14px;height:100%;position:relative;background:var(--surface)}
+.b-head{height:52px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px}
+.b-head-btn{width:35px;height:35px;border-radius:50%;display:grid;place-items:center;background:var(--surface-soft);color:var(--ink);flex:none}
+.b-head-btn svg{width:17px;height:17px}
+.b-head-title{text-align:center;line-height:1.1}
+.b-head-title strong{display:block;font-size:13px;font-weight:740;letter-spacing:-.01em}
+.b-head-title span{font-size:9px;color:var(--muted);display:inline-flex;align-items:center;gap:4px;margin-top:3px}
+.b-head-title i{width:5px;height:5px;border-radius:50%;background:var(--green);display:inline-block}
+.urlbar{height:42px;border-radius:14px;background:var(--surface-soft);display:flex;align-items:center;gap:8px;padding:0 6px 0 12px;border:1px solid var(--line)}
+.urlbar .lock{width:14px;height:14px;color:var(--muted);flex:none}
+.urlbar .url{font-size:11px;font-weight:650;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.urlbar .verified{font-size:9px;font-weight:700;color:var(--green);background:var(--green-soft);height:23px;border-radius:99px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;flex:none}
+.urlbar .verified svg{width:10px;height:10px}
+.urlbar .reload{width:30px;height:30px;border-radius:10px;display:grid;place-items:center;color:var(--ink);flex:none;background:color-mix(in srgb,var(--surface) 76%,transparent);border:1px solid var(--line)}
+.urlbar .reload svg{width:14px;height:14px}
+.site-card{margin-top:11px;border-radius:24px;overflow:hidden;background:#0b0b0f;box-shadow:0 15px 34px -23px rgba(0,0,0,.65);border:1px solid var(--line)}
+.site-head{padding:15px 15px 13px;color:#fff;background:radial-gradient(230px 130px at 92% 0%,rgba(250,45,72,.32),transparent 70%),#0b0b0f;position:relative}
+.site-brandrow{display:flex;align-items:center;justify-content:space-between}
+.site-brand{font-size:18px;letter-spacing:-.035em;font-weight:820}
+.site-brand span{color:#ff4b63}
+.site-sub{font-size:8px;letter-spacing:.13em;color:#868690;font-weight:700}
+.site-search{height:41px;border-radius:13px;background:#f5f5f7;display:flex;align-items:center;gap:7px;padding:0 5px 0 12px;margin-top:13px;box-shadow:0 6px 16px rgba(0,0,0,.16)}
+.site-search svg{width:15px;height:15px;color:#85858d;flex:none}
+.site-search .q{font-size:11px;color:#55555d;flex:1;white-space:nowrap;overflow:hidden}
+.site-search .go{width:31px;height:31px;border-radius:9px;background:var(--accent);display:grid;place-items:center;color:#fff}
+.site-search .go svg{width:14px;height:14px;color:#fff}
+.site-body{background:var(--surface);color:var(--ink);padding:13px 13px 5px}
+.chips{display:flex;gap:6px;margin:0 0 12px;overflow:hidden}
+.chip{height:24px;border-radius:99px;background:var(--surface-soft);color:var(--muted);font-size:9px;font-weight:650;padding:0 10px;display:inline-flex;align-items:center;white-space:nowrap}
+.chip.hot{color:var(--accent);background:var(--accent-soft)}
+.list-title{display:flex;align-items:center;justify-content:space-between;margin-bottom:7px;padding:0 1px}
+.list-title strong{font-size:14px;font-weight:760;letter-spacing:-.015em}
+.list-title span{font-size:9px;color:var(--muted-2);font-weight:650}
+.track{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.track:first-of-type{border-top:0}
+.cover{width:42px;height:42px;border-radius:11px;flex:none;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.cover.a{background:radial-gradient(circle at 74% 24%,rgba(255,255,255,.85),transparent 20%),linear-gradient(135deg,#f69072,#c22e5a 55%,#38234f)}
+.cover.b{background:radial-gradient(circle at 24% 25%,rgba(255,255,255,.78),transparent 18%),linear-gradient(135deg,#58c2d4,#3567a8 52%,#1a254d)}
+.cover.c{background:radial-gradient(circle at 70% 24%,rgba(255,255,255,.72),transparent 20%),linear-gradient(135deg,#f4d66e,#dc863a 48%,#7b2c38)}
+.track-info{min-width:0;flex:1}
+.track-name{font-size:12px;font-weight:720;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track-meta{font-size:9px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.badge{font-size:7.5px;font-weight:760;letter-spacing:.01em;color:var(--accent);background:var(--accent-soft);border-radius:5px;padding:2px 4px;line-height:1}
+.dl-btn{width:31px;height:31px;border-radius:50%;display:grid;place-items:center;background:var(--surface-soft);color:var(--ink);flex:none;position:relative}
+.dl-btn svg{width:14px;height:14px}
+.dl-btn.active{background:var(--accent);color:#fff}
+.dl-btn.done{background:var(--green-soft);color:var(--green)}
+.dl-progress{position:absolute;inset:-2px;border-radius:50%;background:conic-gradient(var(--accent) 0 68%,transparent 68% 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 0);mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 0)}
+.download-pill{position:absolute;left:14px;right:14px;bottom:78px;height:58px;border-radius:18px;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(20px);border:1px solid var(--line-strong);box-shadow:0 13px 32px -16px rgba(0,0,0,.35);display:flex;align-items:center;gap:10px;padding:0 10px 0 11px;z-index:12}
+.ring{width:37px;height:37px;border-radius:50%;background:conic-gradient(var(--accent) 0 68%,var(--surface-soft) 68% 100%);display:grid;place-items:center;flex:none}
+.ring::before{content:"";position:absolute}
+.ring i{width:29px;height:29px;border-radius:50%;background:var(--surface);display:grid;place-items:center;font-style:normal;font-size:9px;font-weight:800;letter-spacing:-.04em}
+.dl-copy{flex:1;min-width:0}
+.dl-copy strong{display:block;font-size:11px;line-height:1.2;font-weight:730;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dl-copy span{display:block;font-size:9px;color:var(--muted);margin-top:3px}
+.dl-chev{width:28px;height:28px;border-radius:9px;background:var(--surface-soft);display:grid;place-items:center;color:var(--muted)}
+.dl-chev svg{width:14px;height:14px}
+.b-toolbar{position:absolute;left:0;right:0;bottom:0;height:70px;padding:7px 24px 0;background:color-mix(in srgb,var(--surface) 93%,transparent);backdrop-filter:blur(22px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(4,1fr);z-index:11}
+.btool{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:8.5px;font-weight:650;color:var(--muted)}
+.btool svg{width:20px;height:20px}
+.btool.active{color:var(--accent)}
+.btool .wrap{position:relative;display:grid;place-items:center}
+.btool .count{position:absolute;top:-4px;right:-8px;min-width:14px;height:14px;border-radius:9px;background:var(--accent);color:#fff;font-size:8px;font-weight:800;display:grid;place-items:center;padding:0 3px;border:1.5px solid var(--surface)}
+
+
+.album-block{margin-top:11px;padding-top:11px;border-top:1px solid var(--line)}
+.album-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:9px}
+.album-head strong{font-size:12px;font-weight:750;letter-spacing:-.01em}
+.album-head span{font-size:8.5px;color:var(--muted-2);font-weight:650}
+.album-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.mini-album{min-width:0}
+.mini-cover{height:57px;border-radius:12px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(255,255,255,.10)}
+.mini-cover b{position:absolute;left:7px;bottom:6px;color:rgba(255,255,255,.9);font-size:9px;font-weight:780;letter-spacing:.03em;text-shadow:0 1px 6px rgba(0,0,0,.25)}
+.mini-cover.a{background:radial-gradient(circle at 72% 22%,rgba(255,255,255,.8),transparent 21%),linear-gradient(140deg,#ff9873,#d83654 48%,#4a245f)}
+.mini-cover.b{background:radial-gradient(circle at 24% 25%,rgba(255,255,255,.72),transparent 18%),linear-gradient(140deg,#73d2dc,#2b7ca8 48%,#172e59)}
+.mini-cover.c{background:radial-gradient(circle at 78% 22%,rgba(255,255,255,.8),transparent 20%),linear-gradient(140deg,#f8c972,#e28047 46%,#8d3446)}
+.mini-cover.d{background:radial-gradient(circle at 22% 26%,rgba(255,255,255,.68),transparent 19%),linear-gradient(140deg,#8e93e5,#4a56b4 47%,#252a68)}
+.mini-album>span{display:block;font-size:8.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:5px;font-weight:620}
+/* ========================= 04 下载队列 ========================= */
+.sheet-scene{height:100%;position:relative;background:var(--surface)}
+.sheet-scene .browser{filter:saturate(.75);opacity:.55}
+.scrim{position:absolute;inset:0;background:rgba(4,5,8,.44);backdrop-filter:blur(2px);z-index:30}
+.sheet{position:absolute;left:0;right:0;bottom:0;height:495px;border-radius:32px 32px 0 0;background:var(--surface);z-index:35;box-shadow:0 -22px 50px rgba(0,0,0,.26);padding:0 18px;overflow:hidden;border-top:1px solid var(--line-strong)}
+.grabber{width:38px;height:4px;border-radius:9px;background:var(--line-strong);margin:9px auto 13px}
+.sheet-head{display:flex;align-items:flex-end;justify-content:space-between;padding:0 2px}
+.sheet-title{font-size:23px;line-height:1.05;font-weight:790;letter-spacing:-.035em}
+.sheet-title small{display:block;font-size:10px;line-height:1.2;font-weight:560;letter-spacing:0;color:var(--muted);margin-top:6px}
+.text-action{font-size:11px;font-weight:650;color:var(--accent);padding-bottom:2px}
+.queue{margin-top:15px;background:var(--surface-soft);border-radius:20px;padding:4px 12px;border:1px solid var(--line)}
+.qitem{display:flex;align-items:center;gap:11px;padding:12px 0;position:relative}
+.qitem + .qitem{border-top:1px solid var(--line)}
+.qcover{width:45px;height:45px;border-radius:12px;flex:none;position:relative;overflow:hidden}
+.qcover.a{background:radial-gradient(circle at 74% 24%,rgba(255,255,255,.85),transparent 20%),linear-gradient(135deg,#f69072,#c22e5a 55%,#38234f)}
+.qcover.b{background:radial-gradient(circle at 24% 25%,rgba(255,255,255,.78),transparent 18%),linear-gradient(135deg,#58c2d4,#3567a8 52%,#1a254d)}
+.qbody{flex:1;min-width:0}
+.qrow{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.qname{font-size:12.5px;font-weight:740;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qpct{font-size:10px;color:var(--accent);font-weight:760}
+.qmeta{font-size:9px;color:var(--muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qbar{height:3px;border-radius:4px;background:var(--line-strong);margin-top:8px;overflow:hidden}
+.qbar i{display:block;height:100%;width:68%;border-radius:4px;background:var(--accent)}
+.qstatus{display:flex;align-items:center;justify-content:space-between}
+.qdone{display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:680;color:var(--green)}
+.qdone svg{width:11px;height:11px}
+.qmore{width:26px;height:26px;border-radius:9px;display:grid;place-items:center;color:var(--muted);background:var(--surface);border:1px solid var(--line)}
+.qmore svg{width:14px;height:14px}
+.notice{margin-top:12px;border-radius:16px;background:var(--surface-soft);border:1px solid var(--line);padding:10px 11px;display:flex;gap:9px;align-items:flex-start}
+.notice-ico{width:29px;height:29px;border-radius:10px;background:var(--surface);display:grid;place-items:center;color:var(--ink);flex:none;border:1px solid var(--line)}
+.notice-ico svg{width:15px;height:15px}
+.notice-copy{font-size:9px;line-height:1.5;color:var(--muted);padding-top:1px}
+.notice-copy b{display:block;color:var(--ink);font-size:10px;font-weight:690;margin-bottom:1px}
+.sheet-actions{display:grid;grid-template-columns:1fr auto;gap:9px;margin-top:13px;align-items:center}
+.btn-primary{height:48px;border-radius:15px;background:var(--ink);color:var(--surface);display:flex;align-items:center;justify-content:center;gap:7px;font-size:12px;font-weight:740;box-shadow:0 9px 18px -10px rgba(0,0,0,.45)}
+.btn-primary svg{width:15px;height:15px}
+.btn-quiet{height:48px;padding:0 14px;border-radius:15px;background:var(--surface-soft);border:1px solid var(--line);display:flex;align-items:center;gap:6px;color:var(--ink);font-size:10px;font-weight:690}
+.btn-quiet svg{width:14px;height:14px}
+.sheet .home-indicator{background:var(--ink)}
+@media (max-width:1759px){ body{overflow-x:auto} }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+  <defs>
+    <symbol id="i-signal" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" rx="1" fill="currentColor"/><rect x="5" y="5.5" width="3" height="6.5" rx="1" fill="currentColor"/><rect x="10" y="3" width="3" height="9" rx="1" fill="currentColor"/><rect x="15" y="0" width="3" height="12" rx="1" fill="currentColor"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 18 13"><path d="M1.5 4.2C5.7.6 12.3.6 16.5 4.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M4.5 7.3c2.6-2.2 6.4-2.2 9 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="9" cy="10.7" r="1.45" fill="currentColor"/></symbol>
+    <symbol id="i-battery" viewBox="0 0 27 13"><rect x=".7" y=".8" width="22" height="11.4" rx="3.1" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".55"/><rect x="2.5" y="2.6" width="18" height="7.8" rx="1.7" fill="currentColor"/><path d="M24.6 4.2v4.6c1-.3 1.8-1.1 1.8-2.3s-.8-2-1.8-2.3z" fill="currentColor" opacity=".55"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h8m4 0h4M4 17h4m4 0h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="14" cy="7" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="10" cy="17" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 19c.4-3.2 2.4-5 5.5-5s5.1 1.8 5.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M15.4 5.4a3 3 0 0 1 0 5.5M17.2 14.5c2.1.6 3.2 2.2 3.4 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-album" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.1" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r=".9" fill="currentColor"/></symbol>
+    <symbol id="i-note" viewBox="0 0 24 24"><path d="M9 18V6.5l10-2v11.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><ellipse cx="6.5" cy="18.4" rx="3" ry="2.4" fill="currentColor"/><ellipse cx="16.5" cy="15.7" rx="3" ry="2.4" fill="currentColor"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="4.5" cy="6" r="1.2" fill="currentColor"/><circle cx="4.5" cy="12" r="1.2" fill="currentColor"/><circle cx="4.5" cy="18" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M16 16l4.2 4.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M7 17L17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M14.5 5.5L8 12l6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9.5 5.5L16 12l-6.5 6.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M8.2 5.8v12.4a1 1 0 0 0 1.55.84l9.2-6.2a1 1 0 0 0 0-1.68l-9.2-6.2a1 1 0 0 0-1.55.84z" fill="currentColor"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2.8l7.4 2.8v5.2c0 4.6-2.6 8.2-7.4 10.4-4.8-2.2-7.4-5.8-7.4-10.4V5.6L12 2.8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8.6 12l2.3 2.3 4.5-4.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chrome" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.8" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 3.2h7.4M4.9 7.2l4.8 8.1M14.3 15.3l4.7-8.1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M19.3 9A8 8 0 1 0 20 14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/><path d="M19.8 4.8V9H15.6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.2 10V7.7a3.8 3.8 0 0 1 7.6 0V10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="15" r="1.2" fill="currentColor"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.4 4.4L19.2 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3.5v11.2M7.7 10.7L12 15l4.3-4.3M5 20h14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.7" fill="currentColor"/><circle cx="12" cy="12" r="1.7" fill="currentColor"/><circle cx="19" cy="12" r="1.7" fill="currentColor"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 8.5l-2 5-5 2 2-5 5-2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-library" viewBox="0 0 24 24"><rect x="3" y="4" width="4" height="16" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="9" y="4" width="4" height="16" rx="1.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 5.2l4 15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  </defs>
+</svg>
+
+<main class="showcase">
+  <header class="topbar">
+    <div>
+      <div class="eyebrow"><span class="dot"></span>Duole Music · Concept 01</div>
+      <h1>24bit 在线音乐 <span class="thin">/ 嵌入体验</span></h1>
+      <p class="subtitle">保留 Duole 的克制与离线优先，把外部站点收进一个清晰、可信的入口里。首次验证交给 Chrome，之后的浏览与下载在 Duole 中保持连续。</p>
+    </div>
+    <div class="meta-panel">
+      <div class="pills">
+        <span class="pill red">一次性手动验证</span>
+        <span class="pill">Chrome 会话</span>
+        <span class="pill">下载后自动回库</span>
+      </div>
+      <button class="theme-toggle" id="themeToggle" type="button"><svg><use href="#i-sun"/></svg><span>切换深色预览</span></button>
+    </div>
+  </header>
+
+  <section class="phones">
+    <!-- 01 -->
+    <article class="stage-item">
+      <div class="phone">
+        <div class="screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><span class="icons"><svg class="signal"><use href="#i-signal"/></svg><svg class="wifi"><use href="#i-wifi"/></svg><svg class="battery"><use href="#i-battery"/></svg></span></div>
+          <div class="lib">
+            <div class="lib-head">
+              <div class="lib-title">资料库</div>
+              <div class="lib-action"><svg><use href="#i-sliders"/></svg></div>
+            </div>
+            <div class="tiles">
+              <div class="tile"><div class="ticon"><svg><use href="#i-people"/></svg></div><div class="tile-meta"><span class="tile-name">艺人</span><span class="tile-count">128</span></div></div>
+              <div class="tile"><div class="ticon"><svg><use href="#i-album"/></svg></div><div class="tile-meta"><span class="tile-name">专辑</span><span class="tile-count">86</span></div></div>
+              <div class="tile"><div class="ticon"><svg><use href="#i-note"/></svg></div><div class="tile-meta"><span class="tile-name">歌曲</span><span class="tile-count">1,284</span></div></div>
+              <div class="tile"><div class="ticon"><svg><use href="#i-list"/></svg></div><div class="tile-meta"><span class="tile-name">播放列表</span><span class="tile-count">12</span></div></div>
+            </div>
+            <div class="online-card">
+              <div class="online-badge"><i></i>在线音乐 · NEW</div>
+              <div class="online-title">24bit 无损音乐</div>
+              <div class="online-sub">搜歌、浏览专辑与无损下载</div>
+              <div class="vinyl"><div class="vinyl-core"><svg><use href="#i-play"/></svg></div></div>
+              <div class="online-open">打开在线曲库 <svg><use href="#i-arrow-up-right"/></svg></div>
+            </div>
+            <div class="section-head"><div class="section-title">最近添加</div><div class="section-more">查看全部</div></div>
+            <div class="recent">
+              <div class="recent-card"><div class="recent-cover a"><span class="art-cn">叶惠美</span></div><div class="recent-title">叶惠美</div><div class="recent-sub">周杰伦 · 11 首</div></div>
+              <div class="recent-card"><div class="recent-cover b"><span class="art-cn">海阔天空</span></div><div class="recent-title">乐与怒</div><div class="recent-sub">Beyond · 10 首</div></div>
+            </div>
+          </div>
+          <div class="tabbar">
+            <div class="tab active"><svg><use href="#i-library"/></svg><span>资料库</span></div>
+            <div class="tab"><svg><use href="#i-note"/></svg><span>歌曲</span></div>
+            <div class="tab"><svg><use href="#i-album"/></svg><span>专辑</span></div>
+            <div class="tab"><svg><use href="#i-people"/></svg><span>艺人</span></div>
+            <div class="tab"><svg><use href="#i-search"/></svg><span>搜索</span></div>
+          </div>
+          <div class="home-indicator"></div>
+        </div>
+      </div>
+      <div class="caption"><div class="caption-no">01</div><div class="caption-copy"><div class="caption-title">资料库里的新入口</div><div class="caption-desc">一张醒目的 24bit 卡片置于四宫格下方；不新增底部 Tab，不打扰离线曲库。</div></div></div>
+    </article>
+
+    <!-- 02 -->
+    <article class="stage-item">
+      <div class="phone">
+        <div class="screen dark">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><span class="icons"><svg class="signal"><use href="#i-signal"/></svg><svg class="wifi"><use href="#i-wifi"/></svg><svg class="battery"><use href="#i-battery"/></svg></span></div>
+          <div class="verify">
+            <div class="v-nav"><div class="iconbtn"><svg><use href="#i-chev-left"/></svg></div><div class="v-nav-title">在线音乐</div><div class="iconbtn"><svg><use href="#i-shield"/></svg></div></div>
+            <div class="hero24">
+              <div class="hero-top"><div class="brand24">24<span>BIT</span>.NET</div><div class="hero-tag">LOSSLESS MUSIC</div></div>
+              <div class="hero-num">24<span>bit</span></div>
+              <div class="hero-glow"><svg><use href="#i-note"/></svg></div>
+              <div class="wave">
+                <i style="height:22%"></i><i style="height:48%"></i><i style="height:74%"></i><i style="height:42%"></i><i style="height:92%"></i><i style="height:58%"></i><i style="height:30%"></i><i style="height:76%"></i><i style="height:100%"></i><i style="height:64%"></i><i style="height:38%"></i><i style="height:82%"></i><i style="height:48%"></i><i style="height:26%"></i><i style="height:68%"></i><i style="height:36%"></i><i style="height:55%"></i><i style="height:23%"></i>
+              </div>
+            </div>
+            <div class="v-copy">
+              <div class="v-title">验证一次，之后直接打开</div>
+              <div class="v-desc">24bit.net 使用 Cloudflare 安全验证。首次验证由 Chrome 完成，Duole Music 不拦截、不绕过，也不保存任何登录信息。</div>
+              <div class="steps">
+                <div class="step"><b>01</b><strong>Chrome 验证</strong><small>系统浏览器</small></div>
+                <div class="step"><b>02</b><strong>返回 Duole</strong><small>同步 Cookie</small></div>
+                <div class="step"><b>03</b><strong>直接浏览</strong><small>搜索与下载</small></div>
+              </div>
+              <div class="primary-btn"><svg><use href="#i-chrome"/></svg>在 Chrome 中完成验证</div>
+              <div class="secondary-btn"><svg><use href="#i-refresh"/></svg>我已完成验证，重新加载</div>
+              <div class="privacy-note"><svg><use href="#i-lock"/></svg><span>验证由 24bit.net 提供。Duole Music 只负责打开页面与接收下载，不介入安全验证。</span></div>
+            </div>
+          </div>
+          <div class="home-indicator"></div>
+        </div>
+      </div>
+      <div class="caption"><div class="caption-no">02</div><div class="caption-copy"><div class="caption-title">把等待变成清楚的步骤</div><div class="caption-desc">不再把 Cloudflare 黑屏直接塞进 WebView；用三步说明与明确按钮，避免用户以为 App 卡死。</div></div></div>
+    </article>
+
+    <!-- 03 -->
+    <article class="stage-item">
+      <div class="phone">
+        <div class="screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><span class="icons"><svg class="signal"><use href="#i-signal"/></svg><svg class="wifi"><use href="#i-wifi"/></svg><svg class="battery"><use href="#i-battery"/></svg></span></div>
+          <div class="browser">
+            <div class="b-head">
+              <div class="b-head-btn"><svg><use href="#i-chev-left"/></svg></div>
+              <div class="b-head-title"><strong>24bit 在线音乐</strong><span><i></i>Chrome 会话已连接</span></div>
+              <div class="b-head-btn"><svg><use href="#i-arrow-up-right"/></svg></div>
+            </div>
+            <div class="urlbar"><svg class="lock"><use href="#i-lock"/></svg><span class="url">www.24bit.net</span><span class="verified"><svg><use href="#i-check"/></svg>已验证</span><div class="reload"><svg><use href="#i-refresh"/></svg></div></div>
+            <div class="site-card">
+              <div class="site-head">
+                <div class="site-brandrow"><div class="site-brand">24<span>bit</span>.net</div><div class="site-sub">LOSSLESS MUSIC</div></div>
+                <div class="site-search"><svg><use href="#i-search"/></svg><span class="q">搜索歌曲、歌手或专辑</span><div class="go"><svg><use href="#i-search"/></svg></div></div>
+              </div>
+              <div class="site-body">
+                <div class="chips"><span class="chip hot">周杰伦</span><span class="chip">陈奕迅</span><span class="chip">王菲</span><span class="chip">Beyond</span></div>
+                <div class="list-title"><strong>本周歌曲榜</strong><span>更新于今天</span></div>
+                <div class="track"><div class="cover a"></div><div class="track-info"><div class="track-name">富士山下</div><div class="track-meta">陈奕迅 <span class="badge">FLAC 24bit</span></div></div><div class="dl-btn active"><span class="dl-progress"></span><svg><use href="#i-download"/></svg></div></div>
+                <div class="track"><div class="cover b"></div><div class="track-info"><div class="track-name">海阔天空</div><div class="track-meta">Beyond <span class="badge">FLAC 24bit</span></div></div><div class="dl-btn done"><svg><use href="#i-check"/></svg></div></div>
+                <div class="track"><div class="cover c"></div><div class="track-info"><div class="track-name">渡口</div><div class="track-meta">蔡琴 <span class="badge">FLAC 24bit</span></div></div><div class="dl-btn"><svg><use href="#i-download"/></svg></div></div>
+                <div class="album-block">
+                  <div class="album-head"><strong>热门专辑</strong><span>查看全部</span></div>
+                  <div class="album-row">
+                    <div class="mini-album"><div class="mini-cover a"><b>范特西</b></div><span>范特西</span></div>
+                    <div class="mini-album"><div class="mini-cover b"><b>U87</b></div><span>U87</span></div>
+                    <div class="mini-album"><div class="mini-cover c"><b>天空</b></div><span>天空</span></div>
+                    <div class="mini-album"><div class="mini-cover d"><b>乐与怒</b></div><span>乐与怒</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="download-pill"><div class="ring"><i>68</i></div><div class="dl-copy"><strong>正在下载 · 富士山下</strong><span>FLAC 24bit · 68% · 由浏览器处理</span></div><div class="dl-chev"><svg><use href="#i-chev-right"/></svg></div></div>
+          </div>
+          <div class="b-toolbar" style="position:absolute">
+            <div class="btool active"><svg><use href="#i-library"/></svg><span>曲库</span></div>
+            <div class="btool"><div class="wrap"><svg><use href="#i-refresh"/></svg></div><span>刷新</span></div>
+            <div class="btool"><div class="wrap"><svg><use href="#i-download"/></svg><span class="count">2</span></div><span>下载</span></div>
+            <div class="btool"><div class="wrap"><svg><use href="#i-compass"/></svg></div><span>浏览器</span></div>
+          </div>
+          <div class="home-indicator"></div>
+        </div>
+      </div>
+      <div class="caption"><div class="caption-no">03</div><div class="caption-copy"><div class="caption-title">验证后，像原生页面一样浏览</div><div class="caption-desc">顶部只保留域名、验证状态与刷新；站点内容完整铺开，下载进度浮在底部工具栏上方。</div></div></div>
+    </article>
+
+    <!-- 04 -->
+    <article class="stage-item">
+      <div class="phone">
+        <div class="screen">
+          <div class="island"></div>
+          <div class="statusbar"><span>9:41</span><span class="icons"><svg class="signal"><use href="#i-signal"/></svg><svg class="wifi"><use href="#i-wifi"/></svg><svg class="battery"><use href="#i-battery"/></svg></span></div>
+          <div class="sheet-scene">
+            <div class="browser">
+              <div class="b-head">
+                <div class="b-head-btn"><svg><use href="#i-chev-left"/></svg></div>
+                <div class="b-head-title"><strong>24bit 在线音乐</strong><span><i></i>Chrome 会话已连接</span></div>
+                <div class="b-head-btn"><svg><use href="#i-arrow-up-right"/></svg></div>
+              </div>
+              <div class="urlbar"><svg class="lock"><use href="#i-lock"/></svg><span class="url">www.24bit.net</span><span class="verified"><svg><use href="#i-check"/></svg>已验证</span><div class="reload"><svg><use href="#i-refresh"/></svg></div></div>
+              <div class="site-card">
+                <div class="site-head">
+                  <div class="site-brandrow"><div class="site-brand">24<span>bit</span>.net</div><div class="site-sub">LOSSLESS MUSIC</div></div>
+                  <div class="site-search"><svg><use href="#i-search"/></svg><span class="q">搜索歌曲、歌手或专辑</span><div class="go"><svg><use href="#i-search"/></svg></div></div>
+                </div>
+                <div class="site-body">
+                  <div class="chips"><span class="chip hot">周杰伦</span><span class="chip">陈奕迅</span><span class="chip">王菲</span></div>
+                  <div class="list-title"><strong>本周歌曲榜</strong><span>更新于今天</span></div>
+                  <div class="track"><div class="cover a"></div><div class="track-info"><div class="track-name">富士山下</div><div class="track-meta">陈奕迅 <span class="badge">FLAC 24bit</span></div></div><div class="dl-btn active"><svg><use href="#i-download"/></svg></div></div>
+                  <div class="track"><div class="cover b"></div><div class="track-info"><div class="track-name">海阔天空</div><div class="track-meta">Beyond <span class="badge">FLAC 24bit</span></div></div><div class="dl-btn done"><svg><use href="#i-check"/></svg></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="scrim"></div>
+            <section class="sheet">
+              <div class="grabber"></div>
+              <div class="sheet-head"><div class="sheet-title">下载队列<small>完成后自动加入 Duole Music 本地曲库</small></div><div class="text-action">管理</div></div>
+              <div class="queue">
+                <div class="qitem"><div class="qcover a"></div><div class="qbody"><div class="qrow"><div class="qname">富士山下</div><div class="qpct">68%</div></div><div class="qmeta">陈奕迅 · FLAC 24bit / 96kHz</div><div class="qbar"><i></i></div></div><div class="qmore"><svg><use href="#i-x"/></svg></div></div>
+                <div class="qitem"><div class="qcover b"></div><div class="qbody"><div class="qrow"><div class="qname">海阔天空</div><div class="qmore" style="width:22px;height:22px"><svg><use href="#i-more"/></svg></div></div><div class="qmeta">Beyond · FLAC 24bit / 96kHz</div><div class="qstatus" style="margin-top:7px"><span class="qdone"><svg><use href="#i-check"/></svg>已完成并入库</span></div></div></div>
+              </div>
+              <div class="notice"><div class="notice-ico"><svg><use href="#i-chrome"/></svg></div><div class="notice-copy"><b>下载由 Chrome 会话处理</b>Duole Music 只显示进度，并在文件写入后扫描进本地曲库；不自动绕过验证，也不抓取页面内容。</div></div>
+              <div class="sheet-actions"><div class="btn-primary"><svg><use href="#i-note"/></svg>查看本地歌曲</div><div class="btn-quiet"><svg><use href="#i-folder"/></svg>下载文件夹</div></div>
+              <div class="home-indicator"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+      <div class="caption"><div class="caption-no">04</div><div class="caption-copy"><div class="caption-title">下载、进度、入库是一条线</div><div class="caption-desc">队列说明文件由浏览器处理；完成即回到本地曲库，避免把下载管理做成第二个文件管理器。</div></div></div>
+    </article>
+  </section>
+</main>
+<script>
+  const params = new URLSearchParams(location.search);
+  const btn = document.getElementById('themeToggle');
+  if (params.get('theme') === 'dark') document.body.classList.add('dark');
+  function syncLabel(){
+    const dark = document.body.classList.contains('dark');
+    btn.querySelector('span').textContent = dark ? '切换浅色预览' : '切换深色预览';
+  }
+  btn.addEventListener('click',()=>{document.body.classList.toggle('dark');syncLabel();});
+  syncLabel();
+</script>
+</body>
+</html>

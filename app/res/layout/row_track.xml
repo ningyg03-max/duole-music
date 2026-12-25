@@ -5,11 +5,15 @@
     android:orientation="horizontal"
     android:gravity="center_vertical"
     android:minHeight="62dp"
-    android:paddingStart="16dp"
-    android:paddingEnd="18dp"
+    android:layout_marginStart="10dp"
+    android:layout_marginEnd="10dp"
+    android:layout_marginTop="3dp"
+    android:layout_marginBottom="3dp"
+    android:paddingStart="12dp"
+    android:paddingEnd="14dp"
     android:paddingTop="7dp"
     android:paddingBottom="7dp"
-    android:background="?android:attr/selectableItemBackground">
+    android:background="@drawable/bg_track_row">
 
     <com.minis.music.ui.CoverView
         android:id="@+id/cover"

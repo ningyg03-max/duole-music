@@ -71,19 +71,19 @@ public class LyricsView extends View {
     /** 当前行字号。Apple Music 的当前行明显比上下文大一档，才有"聚焦"感 */
     private static final float CUR_SP = 30f;
     /** 相邻行。和当前行拉开 6sp，形成清晰层级 */
-    private static final float OTHER_SP = 24f;
+    private static final float OTHER_SP = 22f;
     /** 更远的行再收一档 */
-    private static final float FAR_SP = 22f;
+    private static final float FAR_SP = 20f;
     /**
      * 句与句之间的空白。
      * 原来是 44dp —— 视觉上等于"每句话之间空一行"，非常松散。
      * Apple Music 的行距是紧凑的（约 0.5 行高），靠字号和透明度分层，不是靠留白。
      */
-    private static final float GAP_DP = 26f;
+    private static final float GAP_DP = 24f;
     /** 左右边距 */
-    private static final float PAD_DP = 30f;
+    private static final float PAD_DP = 24f;
     /** 当前行固定在控件高度的比例 */
-    private static final float FOCUS_RATIO = 0.42f;
+    private static final float FOCUS_RATIO = 0.36f;
     /** 行内行距倍数（换行后的行间距） */
     private static final float LINE_SPACING_MULT = 1.18f;
 
@@ -198,6 +198,8 @@ public class LyricsView extends View {
             p.setTextSize(textSizeFor(dist));
             p.setColor(0xFFFFFFFF);
             p.setFakeBoldText(dist == 0);
+            // Apple Music 的歌词使用紧凑字距；当前行加粗，上下文保持清晰但退后。
+            p.setLetterSpacing(dist == 0 ? -0.012f : -0.004f);
             StaticLayout sl = StaticLayout.Builder
                     .obtain(rows.get(i), 0, rows.get(i).length(), p, w)
                     .setAlignment(Layout.Alignment.ALIGN_NORMAL)
@@ -361,7 +363,7 @@ public class LyricsView extends View {
     private final Runnable animStep = new Runnable() {
         @Override
         public void run() {
-            float t = Math.min(1f, (System.currentTimeMillis() - animStart) / 360f);
+            float t = Math.min(1f, (System.currentTimeMillis() - animStart) / 430f);
             float e = 1f - (1f - t) * (1f - t) * (1f - t);
             scrollY = animFrom + (animTo - animFrom) * e;
             invalidate();
@@ -410,7 +412,7 @@ public class LyricsView extends View {
             // 边缘渐隐：越靠近上下边界越淡，避免被硬边裁断。
             // 比 saveLayer + DST_IN 那套简单得多，效果一样。
             float rowCenter = top + sl.getHeight() / 2f;
-            float fadeH = 90f * imgDensity;
+            float fadeH = 104f * imgDensity;
             float edge = 1f;
             if (rowCenter < getPaddingTop() + fadeH) {
                 edge = (rowCenter - getPaddingTop()) / fadeH;
@@ -432,7 +434,8 @@ public class LyricsView extends View {
             if (dist == 0 && progress > 0.001f) {
                 // 未唱部分：暗一点
                 p.setColor(idleColor);
-                p.setAlpha(0xB0);
+                // Apple Music 的未唱部分明显暗于已唱部分，逐字推进才看得出来。
+                p.setAlpha(0x66);
                 sl.draw(canvas);
 
                 // 已唱部分：按**字符数**推进，逐行裁剪。

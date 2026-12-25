@@ -206,3 +206,49 @@ public static String khz(int hz) {
 - 缓冲大小三种情况（minBuf*2 未超上限 / 超上限被裁 / minBuf 自己就超上限）
 
 总计 **264 项断言通过**。
+
+---
+
+# 第三轮加固：偶发播放卡死（0.18.8-p10 / 三星 S26 Ultra）
+
+真机基础信息：**Samsung Galaxy S26 Ultra**。应用侧可修复的卡死路径如下，
+系统杀进程/厂商调度/硬件驱动仍不能承诺 100%，但现在会自愈并留下可定位日志。
+
+## 根因
+
+1. **AudioTrack 阻塞写**：`write(..., WRITE_BLOCKING)` 若遇到 AudioFlinger/设备异常，
+   解码线程可能长时间卡在 native write；主线程切歌时又 `join` 等待旧线程，
+   最坏表现为界面和播放一起卡住。
+2. **错误回调在解码线程执行**：`decodeLoop` 出错时直接 `listener.onError()`，
+   服务层随后在非主线程操作 MediaPlayer、通知和 UI。
+3. **看门狗只覆盖高解析通路**：MediaPlayer `prepareAsync()` 永不回调、或 MediaPlayer
+   已暂停但状态仍显示播放时，旧看门狗不会处理。
+4. **MediaPlayer 状态撒谎**：旧代码在 `prepareAsync()` 后立刻把 `mpReady` 设 true，
+   并把 UI 通知成“正在播放”，但真实引擎可能还没准备好。
+5. **恢复时在 prepareAsync 完成前 seek**：可能被 MediaPlayer 拒绝，恢复位置不可靠。
+
+## 修复
+
+- AudioTrack 全部改为 `WRITE_NON_BLOCKING`：缓冲满短暂退避，暂停保留剩余 PCM，
+  seek 可立即中止当前块；返回负错误码时立即上报并降级 MediaPlayer。
+- 创建 AudioTrack 后检查 `STATE_INITIALIZED`，`play()` 后检查 `PLAYSTATE_PLAYING`。
+- 切歌/释放先让解码线程退出，再暂停/flush/stop AudioTrack，消除并发操作。
+- 解码错误统一通过主线程 `fail()` 通知服务。
+- `PlaybackHealthMonitor` 每 2 秒采样真实引擎状态：
+  - 真正在播但 position 连续 **5 秒**不动 → 判定卡死；
+  - 请求播放后 **10 秒**仍未开始 → 判定准备超时；
+  - 自动从原进度重建通路，60 秒内最多恢复 3 次，防止死循环；
+  - 高解析连续异常 2 次后冷却 5 分钟，期间自动走 MediaPlayer。
+- MediaPlayer 仅在 `onPrepared` 后置 `mpReady=true`；暂停会取消尚未完成的
+  `prepareAsync` 回调；恢复 seek 延迟到 `onPrepared` 执行。
+- P1 结构整理：曲库/播放列表归应用级 `MusicRepository`，扫描归
+  `LibraryScanController`，后台任务走 `AppExecutors`，服务连接由
+  `PlaybackConnection` 排队与重连，减少 Activity 生命周期导致的卡死/丢失操作。
+## 补充：模拟器发现并修复 LastPlay 恢复点过期
+
+Codex Android 15 模拟器做“播放 → 后台 → `am kill` → 重开”时发现：`LastPlay` 只在
+切歌/暂停/服务销毁时保存。若播放新歌途中进程被三星直接杀掉，磁盘里的恢复点可能还是
+上一首，或 `wasPlaying=false`，导致重开后无法续播。
+
+修复：`PlayerService` 播放期间每 **10 秒**自动保存当前曲目、队列索引和真实进度；
+进程被杀后重新打开 App，`restoreLastPlay` 能恢复正确曲目并自动续播。模拟器复测已通过。
