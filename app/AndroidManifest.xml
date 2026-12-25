@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.minis.music"
+    android:versionCode="98"
+    android:versionName="0.18.8-p10">
+
+    <!--
+      默认走 SAF：用户在首页自己选一个音乐文件夹（ACTION_OPEN_DOCUMENT_TREE），
+      本应用只对那一个文件夹有读写权。
+
+      MANAGE_EXTERNAL_STORAGE（所有文件访问）**是可选的**：
+      只用于「把修改后的标签真正写进音频文件」这一个功能。
+      SAF 下路径是 content://，只能整块读写，改标签要复制 92MB 两遍（5~15 秒），
+      还有中断导致文件损坏的风险；拿到真实路径就能原地改，瞬间完成。
+
+      不申请也能用：设置页的开关默认关闭，未授权时编辑标签只存在应用内。
+      清单里声明了权限不等于自动获得 —— 用户必须在系统设置里手动授予。
+    -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
+        tools:ignore="ScopedStorage"/>
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 联网只用于「点按钮手动补歌词/封面」，默认不会自动发请求 -->
+    <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
+
+    <application
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/AppTheme"
+        android:hardwareAccelerated="true"
+        android:largeHeap="true">
+
+        <!--
+          stopWithTask="false"：用户从最近任务划掉 App 时**不要**连带杀掉服务。
+          默认行为在不少 OEM（三星尤其）上会直接终止进程，音乐就断了。
+        -->
+        <service
+            android:name=".play.PlayerService"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="mediaPlayback"/>
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:label="设置"
+            android:configChanges="orientation|screenSize|keyboardHidden"/>
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:launchMode="singleTop">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

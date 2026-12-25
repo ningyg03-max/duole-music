@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 搜索框背景：圆角 10dp。
+     Apple Music 的搜索框是圆角的，直角方块在深色列表里会显得很"硬"，
+     和上方的大标题不在同一个视觉语言里。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/bg_elev"/>
+    <corners android:radius="10dp"/>
+</shape>

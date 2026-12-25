@@ -1,0 +1,21 @@
+# 构建产物（APK、dex、R8 输出、生成的 R.java 等）
+/out/
+/build/
+/work/
+/probe/out/
+
+# 生成的中间物
+*.apk
+*.idsig
+*.dex
+*.class
+
+# 签名密码（不在仓库里）
+.kspass
+local.properties
+
+# 编辑器 / 系统垃圾
+.idea/
+*.iml
+.DS_Store
+*.swp

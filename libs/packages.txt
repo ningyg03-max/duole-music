@@ -1,0 +1,10 @@
+androidx.recyclerview
+androidx.core
+androidx.customview
+androidx.lifecycle
+androidx.lifecycle.runtime
+androidx.coordinatorlayout
+androidx.palette
+androidx.dynamicanimation
+androidx.legacy.widget
+androidx.annotation

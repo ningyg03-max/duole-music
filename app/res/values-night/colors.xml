@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 深色（夜晚）。key 必须与 values/colors.xml 一一对应 -->
+<resources>
+    <color name="bg">#FF0B0B0F</color>
+    <color name="bg_elev">#FF1C1C1E</color>
+    <color name="bg_row_press">#1FFFFFFF</color>
+    <color name="text_primary">#FFF2F2F7</color>
+    <color name="text_secondary">#99EBEBF5</color>
+    <color name="text_tertiary">#4DEBEBF5</color>
+    <color name="accent">#FFFA2D48</color>
+    <color name="pl_icon_bg">#2EFA2D48</color>
+    <color name="divider">#1FFFFFFF</color>
+    <color name="cover_placeholder">#FF2C2C2E</color>
+    <color name="cover_note">#33FFFFFF</color>
+    <color name="button_text">#FFFFFFFF</color>
+    <color name="notif_tint">#FF1C1C1E</color>
+    <color name="on_dark_primary">#FFF2F2F7</color>
+    <color name="on_dark_secondary">#B3EBEBF5</color>
+    <color name="on_dark_tertiary">#73EBEBF5</color>
+</resources>

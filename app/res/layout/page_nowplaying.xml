@@ -1,0 +1,352 @@
+<?xml version="1.0" encoding="utf-8"?>
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 背景：封面放大模糊 -->
+    <ImageView
+        android:id="@+id/npBg"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:scaleType="centerCrop"/>
+
+    <!-- 背景上再压一层颜色渐变，让文字和控件浮起来 -->
+    <View
+        android:id="@+id/npScrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"/>
+
+    <!-- 歌词层：铺满整屏，这样待播放的歌词能一直排到屏幕底部。
+         paddingTop 让开顶部的「封面缩略图 + 歌名」头部，paddingBottom 留一点呼吸。
+         放在 npContent 之前，z-order 更低，头部的按钮仍然能点到。 -->
+    <com.minis.music.ui.LyricsView
+        android:id="@+id/npLyrics"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:paddingTop="96dp"
+        android:visibility="gone"/>
+
+    <!-- 全部可交互内容 -->
+    <LinearLayout
+        android:id="@+id/npContent"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingBottom="24dp">
+
+        <!-- 顶部：收起 + 当前来源 + 更多 -->
+        <LinearLayout
+            android:id="@+id/npTopBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="52dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
+
+            <ImageView
+                android:id="@+id/npClose"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_chevron_down"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="收起"/>
+
+            <TextView
+                android:id="@+id/npSource"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/on_dark_secondary"
+                android:textSize="11sp"
+                android:text="正在播放"/>
+
+            <ImageView
+                android:id="@+id/npMore"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:padding="10dp"
+                android:src="@drawable/ic_more_horizontal"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:contentDescription="更多"/>
+        </LinearLayout>
+
+        <!-- 歌词模式的头部：封面缩略图 + 歌名/艺人 + 两个圆形按钮 -->
+        <LinearLayout
+            android:id="@+id/npLyricHeader"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="62dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingStart="30dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="2dp"
+            android:visibility="gone">
+
+            <com.minis.music.ui.CoverView
+                android:id="@+id/npMiniCover"
+                android:layout_width="62dp"
+                android:layout_height="62dp"/>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginStart="14dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/npHeadTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="19sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/npHeadArtist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textColor="@color/on_dark_secondary"
+                    android:textSize="15sp"/>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/npStar"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:gravity="center"
+                android:text="☆"
+                android:textColor="@color/on_dark_primary"
+                android:textSize="22sp"/>
+
+            <TextView
+                android:id="@+id/npMoreLyric"
+                android:layout_width="52dp"
+                android:layout_height="52dp"
+                android:gravity="center"
+                android:text="⋯"
+                android:textColor="@color/on_dark_primary"
+                android:textSize="22sp"/>
+        </LinearLayout>
+
+        <!-- 封面卡片（左右滑动切歌，双击播放/暂停）。
+             左右边距从 30dp 收到 16dp：封面是正方形，宽度直接决定它的大小，
+             边距太大会让上下白白留出大片空白。 -->
+        <!-- 用 wrap_content + SquareBox 自己测量：它会取 min(可用宽, 剩余高)。
+             不能给 weight=1，否则会和下面的 spacer 抢剩余空间，
+             把 title/进度条挤出屏幕。 -->
+        <!-- 左右 padding 用 30dp，和下面的进度条完全对齐（进度条也是 marginStart/End 30dp）。
+             视觉上封面的左右边缘与进度条两端在同一条竖直线上，整页才"正"。 -->
+        <!-- 注意：不能给 layout_weight —— weight>0 时 LinearLayout 会强制
+             分配高度，覆盖 SquareBox 在 onMeasure 里算出的正方形尺寸。 -->
+        <!-- 上方留一点点（不是全部堆到底部） -->
+        <View
+            android:id="@+id/npSpacerHead"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="12"/>
+
+        <com.minis.music.ui.SquareBox
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp">
+
+            <com.minis.music.ui.CoverView
+                android:id="@+id/npCover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"/>
+        </com.minis.music.ui.SquareBox>
+
+        <!-- 歌名 / 艺人 -->
+        <TextView
+            android:id="@+id/npTitle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:paddingStart="30dp"
+            android:paddingEnd="30dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="@color/on_dark_primary"
+            android:textSize="26sp"
+            android:textStyle="bold"
+            android:letterSpacing="-0.02"/>
+
+        <TextView
+            android:id="@+id/npArtist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:paddingStart="30dp"
+            android:paddingEnd="30dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="@color/on_dark_secondary"
+            android:textSize="16sp"/>
+
+        <!-- 实际输出规格（降没降规，看这行数字） -->
+        <TextView
+            android:id="@+id/npOutput"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:paddingStart="30dp"
+            android:paddingEnd="30dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:textColor="@color/on_dark_tertiary"
+            android:textSize="10sp"
+            android:visibility="gone"/>
+
+        <!-- 歌词模式专用：这个 weight=1 把下面的控件推到屏幕底部。
+             封面模式下它是 GONE（那时由末尾的 npSpacer 负责留白到底）。 -->
+        <View
+            android:id="@+id/npSpacerMid"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:visibility="gone"/>
+
+        <!-- 底部控制区整体包成一个容器：
+             淡入淡出只动这一个 View —— 之前逐个元素加位移+错峰，
+             看着像"零件一个个掉下去"，散掉了。 -->
+        <LinearLayout
+            android:id="@+id/npControlPanel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- 进度 -->
+            <com.minis.music.ui.Scrubber
+                android:id="@+id/npScrubber"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:layout_marginStart="30dp"
+                android:layout_marginEnd="30dp"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal"
+                android:paddingStart="30dp"
+                android:paddingEnd="30dp"
+                android:paddingTop="2dp">
+
+                <TextView
+                    android:id="@+id/npElapsed"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="0:00"
+                    android:textColor="@color/on_dark_tertiary"
+                    android:textSize="11sp"/>
+
+                <TextView
+                    android:id="@+id/npRemain"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="-0:00"
+                    android:textColor="@color/on_dark_tertiary"
+                    android:textSize="11sp"/>
+            </LinearLayout>
+
+            <!-- 上一首 / 播放 / 下一首 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="30dp"
+                android:paddingEnd="30dp">
+
+                <TextView
+                    android:id="@+id/npPrev"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="◀◀"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="22sp"/>
+
+                <TextView
+                    android:id="@+id/npPlay"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:gravity="center"
+                    android:text="▶"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="30sp"/>
+
+                <TextView
+                    android:id="@+id/npNext"
+                    android:layout_width="0dp"
+                    android:layout_height="56dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="▶▶"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="22sp"/>
+            </LinearLayout>
+
+            <!-- 随机 / 循环：照 Apple Music 的做法，左右两端各一个图标按钮，
+                 不居中、不带文字。开启时图标变成强调色。 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:orientation="horizontal"
+                android:paddingStart="24dp"
+                android:paddingEnd="24dp">
+
+                <ImageView
+                    android:id="@+id/npShuffle"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:padding="14dp"
+                    android:src="@drawable/ic_shuffle"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="随机"/>
+
+                <View
+                    android:layout_width="0dp"
+                    android:layout_height="1dp"
+                    android:layout_weight="1"/>
+
+                <ImageView
+                    android:id="@+id/npRepeat"
+                    android:layout_width="52dp"
+                    android:layout_height="52dp"
+                    android:padding="14dp"
+                    android:src="@drawable/ic_repeat"
+                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="循环"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- 封面模式专用：整块内容贴在上半部分，空白落在最底部。 -->
+        <View
+            android:id="@+id/npSpacer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"/>
+
+
+    </LinearLayout>
+</merge>

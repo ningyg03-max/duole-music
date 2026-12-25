@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Duole Music —— 为「多乐」做的图标
+
+  设计思路：
+    多乐 = 多一点快乐。所以整个图标就围绕"笑"来做，颜色也要暖、要软，
+    不能是那种冷硬的标准播放键。
+
+    - 草莓红渐变（比 Apple Music 的正红更暖偏珊瑚），像糖果，可爱但不幼稚
+    - 白色圆角三角 = 播放键，一眼仍是播放器
+    - 大眼睛 + 高光点，这是"萌"的关键；只有两个红点会显得呆
+    - 两侧腮红：最省事也最有效的"可爱化"手段
+    - 弯弯的笑
+    - 左侧薄荷绿**双音符**（不是色块 —— 既标明是音乐，又暗合"多"）
+
+  技术上：
+    - 渐变用 aapt:attr + <gradient>，aapt2 已实测支持
+    - 所有圆都用四段 90° 弧 + Z 闭合，避免出现"尾巴"
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- ============ 底色：草莓红渐变 ============ -->
+    <path
+        android:pathData="M0,0 L108,0 L108,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="6"
+                android:startY="0"
+                android:endX="102"
+                android:endY="108">
+                <item android:offset="0.0" android:color="#FFFF7B8A"/>
+                <item android:offset="0.42" android:color="#FFF13A52"/>
+                <item android:offset="1.0" android:color="#FFB4112A"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- 左上柔光，让红色有空气感 -->
+    <path
+        android:fillColor="#1FFFFFFF"
+        android:pathData="M0,0 L108,0 L108,40 C72,26 36,34 0,60 L0,0 Z"/>
+
+    <!-- ============ 播放三角（圆角很大，看起来软） ============ -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M48,35.5
+                          C48,30.3 53.5,27.3 58.2,30
+                          L81.2,43.6
+                          C84.9,45.8 84.9,54.2 81.2,56.4
+                          L58.2,70
+                          C53.5,72.7 48,69.7 48,64.5 Z"/>
+
+    <!-- ============ 左眼：大圆 + 高光 ============ -->
+    <path
+        android:fillColor="#FFF13A52"
+        android:pathData="M54.9,40.9
+                          A3.3,3.3 0 0,1 58.2,44.2
+                          A3.3,3.3 0 0,1 54.9,47.5
+                          A3.3,3.3 0 0,1 51.6,44.2
+                          A3.3,3.3 0 0,1 54.9,40.9 Z"/>
+    <!-- 左眼高光 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M55.9,42.2
+                          A1.15,1.15 0 0,1 57.05,43.35
+                          A1.15,1.15 0 0,1 55.9,44.5
+                          A1.15,1.15 0 0,1 54.75,43.35
+                          A1.15,1.15 0 0,1 55.9,42.2 Z"/>
+
+    <!-- ============ 右眼 ============ -->
+    <path
+        android:fillColor="#FFF13A52"
+        android:pathData="M70.1,40.9
+                          A3.3,3.3 0 0,1 73.4,44.2
+                          A3.3,3.3 0 0,1 70.1,47.5
+                          A3.3,3.3 0 0,1 66.8,44.2
+                          A3.3,3.3 0 0,1 70.1,40.9 Z"/>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M71.1,42.2
+                          A1.15,1.15 0 0,1 72.25,43.35
+                          A1.15,1.15 0 0,1 71.1,44.5
+                          A1.15,1.15 0 0,1 69.95,43.35
+                          A1.15,1.15 0 0,1 71.1,42.2 Z"/>
+
+    <!-- ============ 腮红（半透明，压在眼睛下方外侧） ============ -->
+    <path
+        android:fillColor="#45FF4461"
+        android:pathData="M50.2,50.8
+                          A2.4,2.4 0 0,1 52.6,53.2
+                          A2.4,2.4 0 0,1 50.2,55.6
+                          A2.4,2.4 0 0,1 47.8,53.2
+                          A2.4,2.4 0 0,1 50,50.6 Z"/>
+    <path
+        android:fillColor="#45FF4461"
+        android:pathData="M74.6,50.8
+                          A2.4,2.4 0 0,1 77,53.2
+                          A2.4,2.4 0 0,1 74.6,55.6
+                          A2.4,2.4 0 0,1 72.2,53.2
+                          A2.4,2.4 0 0,1 74.4,50.6 Z"/>
+
+    <!-- ============ 笑脸：弯得更大一点 ============ -->
+    <path
+        android:strokeColor="#FFF13A52"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M55.8,52.6 Q62.4,61.8 69,52.6"/>
+
+    <!-- ============ 左侧：薄荷绿双音符（暗合"多"） ============ -->
+    <!-- 低位音符头 -->
+    <path
+        android:fillColor="#FF3EDDC0"
+        android:pathData="M18.2,58.1
+                          A4.2,4.2 0 0,1 22.4,62.3
+                          A4.2,4.2 0 0,1 18.2,66.5
+                          A4.2,4.2 0 0,1 14,62.3
+                          A4.2,4.2 0 0,1 18.2,58.1 Z"/>
+    <!-- 高位音符头 -->
+    <path
+        android:fillColor="#FF3EDDC0"
+        android:pathData="M30.6,51.9
+                          A4.2,4.2 0 0,1 34.8,56.1
+                          A4.2,4.2 0 0,1 30.6,60.3
+                          A4.2,4.2 0 0,1 26.4,56.1
+                          A4.2,4.2 0 0,1 30.6,51.9 Z"/>
+    <!-- 两根细符干 -->
+    <path
+        android:fillColor="#FF3EDDC0"
+        android:pathData="M20.3,42.7 L23.3,42.7 L23.3,62.4 L20.3,62.4 Z"/>
+    <path
+        android:fillColor="#FF3EDDC0"
+        android:pathData="M32.7,36.5 L35.7,36.5 L35.7,56.2 L32.7,56.2 Z"/>
+    <!-- 连梁：上沿平、下沿斜，避免看起来像漏斗 -->
+    <path
+        android:fillColor="#FF3EDDC0"
+        android:pathData="M20.3,36.5 L35.7,36.5 L35.7,43.1 L20.3,42.7 Z"/>
+
+    <!-- ============ 小星星：挂在高位音符的符干上 ============ -->
+    <!-- 用四角星（sparkle）而不是五角星 —— 同样可爱，但在 48px 下不会糊成一团 -->
+    <path
+        android:fillColor="#FFFFE08A"
+        android:pathData="M37.4,27.1
+                          C38.1,30.9 39.1,31.9 44.9,31.1
+                          C41.1,31.8 40.1,32.8 37.4,38.1
+                          C38.7,32.8 37.7,31.8 31.9,32.6
+                          C37.7,30.4 38.7,29.4 37.4,27.1 Z"/>
+    <!-- 第二颗更小的，在右上，有"闪"的感觉 -->
+    <path
+        android:fillColor="#CCFFE08A"
+        android:pathData="M45.6,21.1
+                          C46,23.4 46.7,24.1 51,23
+                          C48.7,23.4 48,24.1 45.6,27.9
+                          C47.2,24.1 46.5,23.4 42.2,24.5
+                          C46.5,22.6 47.2,21.9 45.6,21.1 Z"/>
+</vector>

@@ -1,0 +1,41 @@
+# ---- 应用入口（系统通过 XML 清单实例化，不能被混淆/裁剪）----
+-keep public class com.minis.music.MainActivity { *; }
+-keep public class com.minis.music.SettingsActivity { *; }
+-keep public class com.minis.music.play.PlayerService { *; }
+
+# ---- 自定义 View：XML 里按类名实例化，且必须有 (Context, AttributeSet) ----
+-keep public class * extends android.view.View {
+    public <init>(android.content.Context);
+    public <init>(android.content.Context, android.util.AttributeSet);
+    public <init>(android.content.Context, android.util.AttributeSet, int);
+}
+
+# ---- 其它系统组件 ----
+-keep public class * extends android.app.Activity { *; }
+-keep public class * extends android.app.Service { *; }
+-keep public class * extends android.content.BroadcastReceiver { *; }
+
+# ---- 反射 / 序列化相关属性 ----
+-keepattributes Signature, InnerClasses, EnclosingMethod, *Annotation*
+
+# ---- AndroidX ----
+# 不要 -keep class androidx.core.** { *; } —— 那会把整个 androidx.core 塞进来（1.2MB）。
+# 只保资源 / 反射真正需要的部分。
+-keep class androidx.core.content.FileProvider { *; }
+-keep class androidx.core.app.CoreComponentFactory { *; }
+# ★ 整个 recyclerview 包都要保：Manager / Adapter / ItemDecoration 等
+# 都是通过基类引用在运行时 new 或被框架回调，只保 RecyclerView 会被裁掉
+# LinearLayoutManager 这类必需类 → 运行时空指针
+-keep class androidx.recyclerview.widget.** { *; }
+# 保留泛型签名和注解（ViewBinding / 泛型反射会读）
+-keepattributes Signature,*Annotation*,InnerClasses,EnclosingMethod
+-dontwarn **
+
+# androidx.core 里有几个只给 Wear / 桌面用的类（比如
+# NotificationCompatSideChannelService 引用了 annotation-experimental 的
+# DeprecatedSinceApi），我们完全用不到，让 R8 直接丢掉，别为了它去拉整个库。
+-dontwarn androidx.annotation.DeprecatedSinceApi
+-assumenosideeffects class androidx.core.app.NotificationCompatSideChannelService { *; }
+
+# R 类不要混淆（aapt2 生成的字段名要和资源对齐）
+-keep class **.R$* { public static <fields>; }
