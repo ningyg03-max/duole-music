@@ -86,7 +86,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private LinearLayout analyticsBody;
     private TextView listenContinueTitle, listenContinueSub;
     private com.minis.music.ui.CoverView listenContinueCover;
-    private LinearLayout listenRecentRow;
     private Track listenContinueTrack;
     private com.minis.music.data.LastPlay listenLastPlay;
     private int analyticsRange = com.minis.music.data.Analytics.RANGE_WEEK;
@@ -262,7 +261,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         listenContinueTitle = (TextView) findViewById(R.id.listenContinueTitle);
         listenContinueSub = (TextView) findViewById(R.id.listenContinueSub);
         listenContinueCover = (com.minis.music.ui.CoverView) findViewById(R.id.listenContinueCover);
-        listenRecentRow = (LinearLayout) findViewById(R.id.listenRecentRow);
         searchSongs = (EditText) findViewById(R.id.searchSongs);
         searchAlbums = (EditText) findViewById(R.id.searchAlbums);
         searchArtists = (EditText) findViewById(R.id.searchArtists);
@@ -728,41 +726,14 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     }
 
     // ------------------------------------------------------------ 聆听 / Mix
+    private static final String[] MIX_NAMES = {"常听 Mix", "新歌 Mix", "无损珍藏", "漫游 Mix"};
+    private static final String[] MIX_KICKERS = {"常听 · MIX", "最近添加 · MIX", "无损 · MIX", "随机 · MIX"};
+    private static final String[] MIX_DESCS = {"最常播放的歌曲", "最近入库的歌曲", "FLAC / WAV / AIFF 高解析", "每次点开都不一样"};
+
     private void wireListenPage() {
         View c = findViewById(R.id.listenContinueCard);
         if (c != null) c.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ continueListening(); }});
-        bindMix(R.id.listenMixFrequent, 0);
-        bindMix(R.id.listenMixNew, 1);
-        bindMix(R.id.listenMixLossless, 2);
-        bindMix(R.id.listenMixRandom, 3);
-        arrangeHomeMixShelf();
         if (listenContinueCover != null) listenContinueCover.setRotation(-2.2f);
-    }
-
-    /** 将 2×2 Mix 卡片重排成 Sona 150dp 横向货架。 */
-    private void arrangeHomeMixShelf() {
-        LinearLayout c1 = (LinearLayout) findViewById(R.id.listenMixFrequent);
-        LinearLayout c2 = (LinearLayout) findViewById(R.id.listenMixNew);
-        LinearLayout c3 = (LinearLayout) findViewById(R.id.listenMixLossless);
-        LinearLayout c4 = (LinearLayout) findViewById(R.id.listenMixRandom);
-        if (c1 == null || c2 == null || c3 == null || c4 == null) return;
-        LinearLayout row1 = (LinearLayout) c1.getParent(); LinearLayout row2 = (LinearLayout) c3.getParent();
-        if (row1 == null || row2 == null || row1 == row2 || !(row1.getParent() instanceof LinearLayout)) return;
-        LinearLayout content = (LinearLayout) row1.getParent(); int at = content.indexOfChild(row1);
-        row1.removeView(c1); row1.removeView(c2); row2.removeView(c3); row2.removeView(c4);
-        content.removeView(row1); content.removeView(row2);
-        float d = getResources().getDisplayMetrics().density; LinearLayout shelf = new LinearLayout(this); shelf.setOrientation(LinearLayout.HORIZONTAL); shelf.setPadding(Math.round(2*d),0,Math.round(8*d),0);
-        LinearLayout[] cards = {c1,c2,c3,c4};
-        for (int i=0;i<cards.length;i++) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(150*d), Math.round(112*d)); lp.rightMargin = Math.round(10*d); cards[i].setLayoutParams(lp); shelf.addView(cards[i]); }
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); hs.setClipToPadding(false); hs.addView(shelf, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        hslp.topMargin = Math.round(10 * d);
-        content.addView(hs, at, hslp);
-    }
-
-    private void bindMix(int id, final int kind) {
-        View v = findViewById(id);
-        if (v != null) v.setOnClickListener(new View.OnClickListener(){ public void onClick(View x){ playMix(kind); }});
     }
 
     private void continueListening() {
@@ -775,22 +746,50 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         if (listenLastPlay != null && listenLastPlay.positionMs > 0) svc.seekTo(listenLastPlay.positionMs);
     }
 
-    private void playMix(int kind) {
-        if (svc == null || library.tracks.isEmpty()) { toast("曲库里还没有歌曲"); return; }
+    /** 为你推荐 4 个 Mix 的曲目列表（0 常听 / 1 新歌 / 2 无损 / 3 漫游）。 */
+    private List<Track> mixTracks(int kind) {
         List<Track> list = new ArrayList<Track>(library.tracks);
-        if (kind == 0) java.util.Collections.sort(list, new java.util.Comparator<Track>(){ public int compare(Track a, Track b){ int c=Integer.compare(b.playCount,a.playCount); return c!=0?c:Long.compare(b.lastPlayedAt,a.lastPlayedAt); }});
-        else if (kind == 1) java.util.Collections.sort(list, new java.util.Comparator<Track>(){ public int compare(Track a, Track b){ return Long.compare(b.mtime,a.mtime); }});
-        else if (kind == 2) {
+        if (list.isEmpty()) return list;
+        if (kind == 0) {
+            java.util.Collections.sort(list, new java.util.Comparator<Track>() {
+                public int compare(Track a, Track b) {
+                    int c = Integer.compare(b.playCount, a.playCount);
+                    return c != 0 ? c : Long.compare(b.lastPlayedAt, a.lastPlayedAt);
+                }
+            });
+        } else if (kind == 1) {
+            java.util.Collections.sort(list, new java.util.Comparator<Track>() {
+                public int compare(Track a, Track b) { return Long.compare(b.mtime, a.mtime); }
+            });
+        } else if (kind == 2) {
             List<Track> ll = new ArrayList<Track>();
-            for (Track t : list) { String p=t.path.toLowerCase(java.util.Locale.US); if (p.endsWith(".flac")||p.endsWith(".wav")||p.endsWith(".aiff")||p.endsWith(".aif")||p.endsWith(".ape")||p.endsWith(".wv")) ll.add(t); }
+            for (Track t : list) if (isLosslessPath(t.path) || isLosslessPath(t.relPath)) ll.add(t);
             list = ll;
-        } else java.util.Collections.shuffle(list, new java.util.Random());
-        if (list.isEmpty()) { toast("这一类暂时没有歌曲"); return; }
-        int limit = Math.min(list.size(), kind == 0 ? 30 : (kind == 1 ? 20 : list.size()));
-        list = new ArrayList<Track>(list.subList(0, limit));
-        if (kind == 3) { svc.setQueueKeepShuffle(list, new java.util.Random().nextInt(list.size())); svc.playIndex(0); }
-        else { svc.setShuffle(false); svc.setQueue(list, 0); svc.playIndex(0); }
-        toast("已开始播放 Mix");
+        } else {
+            java.util.Collections.shuffle(list, new java.util.Random());
+        }
+        if (kind == 0 && list.size() > 30) list = new ArrayList<Track>(list.subList(0, 30));
+        if (kind == 1 && list.size() > 20) list = new ArrayList<Track>(list.subList(0, 20));
+        return list;
+    }
+
+    /** 播放某个 Mix：整张列表入队；漫游 Mix 保持随机模式。 */
+    private void startMix(final List<Track> list, final int kind, final int startAt) {
+        if (list == null || list.isEmpty()) { toast("这一类暂时没有歌曲"); return; }
+        final int at = Math.max(0, Math.min(startAt, list.size() - 1));
+        withSvc(new SvcTask() {
+            @Override public void run(PlayerService s) {
+                if (kind == 3) {
+                    s.setQueueKeepShuffle(list, at);
+                    s.playIndex(0);
+                } else {
+                    s.setShuffle(false);
+                    s.setQueue(list, at);
+                    s.playIndex(at);
+                }
+            }
+        });
+        toast("已开始播放「" + MIX_NAMES[kind] + "」");
     }
 
     private void refreshListen() {
@@ -807,31 +806,161 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
             listenContinueCover.setBitmap(null);
             if (t.hasCover()) com.minis.music.util.CoverStore.load(this, t, Math.round(92*getResources().getDisplayMetrics().density), new com.minis.music.util.CoverStore.Cb(){ public void onCover(Bitmap bmp){ listenContinueCover.setBitmap(bmp); }});
         }
-        int frequent=0, ll=0;
-        for (Track t : library.tracks) { if (t.playCount>0) frequent++; String p=t.path.toLowerCase(java.util.Locale.US); if (p.endsWith(".flac")||p.endsWith(".wav")||p.endsWith(".aiff")||p.endsWith(".ape")) ll++; }
-        ((TextView)findViewById(R.id.listenMixFrequentMeta)).setText(Math.max(frequent,1)+" 首常听歌曲");
-        ((TextView)findViewById(R.id.listenMixNewMeta)).setText(Math.min(library.tracks.size(),20)+" 首最近入库");
-        ((TextView)findViewById(R.id.listenMixLosslessMeta)).setText(ll+" 首无损音频");
-        if (listenRecentRow == null) return;
-        listenRecentRow.removeAllViews();
-        List<Album> recentAlbums = library.recentAlbums(8);
-        if (recentAlbums.isEmpty()) recentAlbums = library.albums;
+        renderHomeMixes();
+    }
+
+    /** 为你推荐：4 个 Mix 直接展开成卡片，每张默认展示 3 首歌（不做横向滑动）。 */
+    private void renderHomeMixes() {
+        LinearLayout box = (LinearLayout) findViewById(R.id.listenMixList);
+        if (box == null) return;
+        box.removeAllViews();
         float d = getResources().getDisplayMetrics().density;
-        int coverPx = Math.round(128 * d);
-        for (int i = 0; i < Math.min(8, recentAlbums.size()); i++) {
-            final Album a = recentAlbums.get(i);
-            LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(146*d), ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.rightMargin = Math.round(11*d); col.setLayoutParams(lp);
-            com.minis.music.ui.CoverView cv = new com.minis.music.ui.CoverView(this);
-            cv.setLayoutParams(new LinearLayout.LayoutParams(Math.round(128*d), Math.round(128*d))); cv.setCornerDp(18f); col.addView(cv);
-            TextView name = new TextView(this); name.setText(a.name); name.setTextSize(12f); name.setTextColor(getColor(R.color.text_primary)); name.setMaxLines(1); name.setEllipsize(android.text.TextUtils.TruncateAt.END); name.setPadding(Math.round(3*d),Math.round(7*d),0,0); col.addView(name);
-            TextView sub = new TextView(this); sub.setText(a.artist); sub.setTextSize(9f); sub.setTextColor(getColor(R.color.text_secondary)); sub.setMaxLines(1); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); sub.setPadding(Math.round(3*d),Math.round(2*d),0,0); col.addView(sub);
-            loadAlbumArt(a, coverPx, cv);
-            col.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openAlbum(a, TAB_ANALYTICS); } });
-            listenRecentRow.addView(col);
+        int[] accents = {getColor(R.color.accent), getColor(R.color.iris), 0xFFCB8B43, getColor(R.color.mint)};
+        for (int kind = 0; kind < 4; kind++) {
+            final List<Track> mix = mixTracks(kind);
+            final int k = kind;
+
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackgroundResource(R.drawable.bg_card);
+            card.setPadding(Math.round(14*d), Math.round(12*d), Math.round(14*d), Math.round(6*d));
+            LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            clp.topMargin = Math.round(12*d);
+            card.setLayoutParams(clp);
+
+            LinearLayout head = new LinearLayout(this);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            LinearLayout titles = new LinearLayout(this);
+            titles.setOrientation(LinearLayout.VERTICAL);
+            titles.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+            TextView kicker = new TextView(this);
+            kicker.setText(MIX_KICKERS[kind]);
+            kicker.setTextColor(accents[kind]);
+            kicker.setTextSize(8.5f);
+            kicker.setTypeface(null, android.graphics.Typeface.BOLD);
+            kicker.setLetterSpacing(0.08f);
+            titles.addView(kicker);
+
+            TextView title = new TextView(this);
+            title.setText(MIX_NAMES[kind]);
+            title.setTextColor(getColor(R.color.text_primary));
+            title.setTextSize(17f);
+            title.setTypeface(null, android.graphics.Typeface.BOLD);
+            titles.addView(title);
+
+            TextView desc = new TextView(this);
+            desc.setText(MIX_DESCS[kind] + " · " + mix.size() + " 首");
+            desc.setTextColor(getColor(R.color.text_secondary));
+            desc.setTextSize(10f);
+            titles.addView(desc);
+            head.addView(titles);
+
+            TextView playAll = new TextView(this);
+            playAll.setText("▶ 播放");
+            playAll.setTextColor(accents[kind]);
+            playAll.setTextSize(12f);
+            playAll.setTypeface(null, android.graphics.Typeface.BOLD);
+            playAll.setBackgroundResource(R.drawable.bg_detail_action);
+            playAll.setGravity(android.view.Gravity.CENTER);
+            playAll.setPadding(Math.round(12*d), Math.round(7*d), Math.round(12*d), Math.round(7*d));
+            playAll.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) { startMix(mix, k, 0); }
+            });
+            head.addView(playAll);
+            card.addView(head);
+
+            if (mix.isEmpty()) {
+                TextView empty = new TextView(this);
+                empty.setText("这一类暂时没有歌曲");
+                empty.setTextColor(getColor(R.color.text_secondary));
+                empty.setTextSize(12f);
+                empty.setPadding(0, Math.round(10*d), 0, Math.round(10*d));
+                card.addView(empty);
+            } else {
+                int show = Math.min(3, mix.size());
+                for (int i = 0; i < show; i++) {
+                    final Track t = mix.get(i);
+                    final int idx = i;
+                    LinearLayout row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.HORIZONTAL);
+                    row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                    row.setBackgroundResource(R.drawable.bg_detail_track);
+                    row.setClickable(true);
+                    row.setPadding(0, Math.round(8*d), 0, Math.round(8*d));
+
+                    com.minis.music.ui.CoverView cv = new com.minis.music.ui.CoverView(this);
+                    cv.setLayoutParams(new LinearLayout.LayoutParams(Math.round(40*d), Math.round(40*d)));
+                    cv.setCornerDp(9f);
+                    if (t.hasCover()) {
+                        final String key = t.path;
+                        final com.minis.music.ui.CoverView target = cv;
+                        cv.setTag(R.id.cover, key);
+                        com.minis.music.util.CoverStore.load(this, t, Math.round(40*d*1.3f),
+                                new com.minis.music.util.CoverStore.Cb() {
+                            public void onCover(Bitmap bmp) {
+                                Object tag = target.getTag(R.id.cover);
+                                if (tag != null && tag.equals(key)) target.setBitmap(bmp);
+                            }
+                        });
+                    }
+                    row.addView(cv);
+
+                    LinearLayout texts = new LinearLayout(this);
+                    texts.setOrientation(LinearLayout.VERTICAL);
+                    LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+                    tlp.leftMargin = Math.round(10*d);
+                    tlp.rightMargin = Math.round(8*d);
+                    texts.setLayoutParams(tlp);
+
+                    TextView name = new TextView(this);
+                    name.setText(t.displayTitle());
+                    name.setTextColor(getColor(R.color.text_primary));
+                    name.setTextSize(14f);
+                    name.setTypeface(null, android.graphics.Typeface.BOLD);
+                    name.setMaxLines(1);
+                    name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    texts.addView(name);
+
+                    TextView sub = new TextView(this);
+                    sub.setText(t.displayArtist());
+                    sub.setTextColor(getColor(R.color.text_secondary));
+                    sub.setTextSize(11f);
+                    sub.setMaxLines(1);
+                    sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    texts.addView(sub);
+                    row.addView(texts);
+
+                    TextView dur = new TextView(this);
+                    dur.setText(Track.formatDuration(t.durationMs));
+                    dur.setTextColor(getColor(R.color.text_tertiary));
+                    dur.setTextSize(11f);
+                    dur.setTypeface(android.graphics.Typeface.MONOSPACE);
+                    row.addView(dur);
+
+                    row.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) { startMix(mix, k, idx); }
+                    });
+                    card.addView(row);
+                }
+                if (mix.size() > show) {
+                    TextView more = new TextView(this);
+                    more.setText("播放全部 " + mix.size() + " 首  ›");
+                    more.setTextColor(accents[kind]);
+                    more.setTextSize(11.5f);
+                    more.setTypeface(null, android.graphics.Typeface.BOLD);
+                    more.setGravity(android.view.Gravity.CENTER);
+                    more.setPadding(0, Math.round(8*d), 0, Math.round(8*d));
+                    more.setOnClickListener(new View.OnClickListener() {
+                        public void onClick(View v) { startMix(mix, k, 0); }
+                    });
+                    card.addView(more);
+                }
+            }
+            box.addView(card);
         }
-        if (recentAlbums.isEmpty()) { TextView empty = new TextView(this); empty.setText("扫描曲库后，这里会出现最近添加的专辑"); empty.setTextColor(getColor(R.color.text_secondary)); empty.setTextSize(11f); listenRecentRow.addView(empty); }
     }
 
     private void wirePageSearches() {
@@ -3700,6 +3829,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         artistAdapter.setData(library.artists);
         renderLibrary();
         filterSongs(searchSongs == null ? "" : searchSongs.getText().toString());
+        if (currentPage == TAB_ANALYTICS) refreshListen();
     }
 
     private void applyScan(int reused, int parsed) {
