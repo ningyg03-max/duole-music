@@ -784,31 +784,26 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         ((TextView)findViewById(R.id.listenMixLosslessMeta)).setText(ll+" 首无损音频");
         if (listenRecentRow == null) return;
         listenRecentRow.removeAllViews();
-        List<Track> recent = new ArrayList<Track>();
-        for (Track t : library.tracks) if (t.lastPlayedAt>0) recent.add(t);
-        java.util.Collections.sort(recent, new java.util.Comparator<Track>(){ public int compare(Track a, Track b){ return Long.compare(b.lastPlayedAt,a.lastPlayedAt); }});
-        float d=getResources().getDisplayMetrics().density;
-        for (int i=0;i<Math.min(8,recent.size());i++) {
-            final Track t=recent.get(i);
-            LinearLayout col=new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL); col.setGravity(android.view.Gravity.CENTER_HORIZONTAL);
-            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(Math.round(78*d),ViewGroup.LayoutParams.WRAP_CONTENT); lp.rightMargin=Math.round(9*d); col.setLayoutParams(lp);
-            TextView av=new TextView(this); av.setLayoutParams(new LinearLayout.LayoutParams(Math.round(62*d),Math.round(62*d))); av.setGravity(android.view.Gravity.CENTER); av.setBackgroundResource(R.drawable.bg_recent_avatar); av.setTextColor(0xFFFFFFFF); av.setTextSize(20f); av.setTypeface(null,android.graphics.Typeface.BOLD);
-            String nm=t.displayArtist(); av.setText(nm==null||nm.length()==0?"♪":nm.substring(0,1)); col.addView(av);
-            TextView name=new TextView(this); name.setText(nm); name.setTextSize(9f); name.setTextColor(getColor(R.color.text_primary)); name.setGravity(android.view.Gravity.CENTER); name.setMaxLines(1); name.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(name);
-            TextView sub=new TextView(this); sub.setText(t.displayAlbum()); sub.setTextSize(7.5f); sub.setTextColor(getColor(R.color.text_secondary)); sub.setGravity(android.view.Gravity.CENTER); sub.setMaxLines(1); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); col.addView(sub);
-            col.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ if (svc!=null) { int p=library.tracks.indexOf(t); if (p>=0) { svc.setShuffle(false); svc.setQueue(library.tracks,p); svc.playIndex(p); } } }});
+        List<Album> recentAlbums = library.recentAlbums(8);
+        if (recentAlbums.isEmpty()) recentAlbums = library.albums;
+        float d = getResources().getDisplayMetrics().density;
+        int coverPx = Math.round(128 * d);
+        for (int i = 0; i < Math.min(8, recentAlbums.size()); i++) {
+            final Album a = recentAlbums.get(i);
+            LinearLayout col = new LinearLayout(this); col.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(146*d), ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.rightMargin = Math.round(11*d); col.setLayoutParams(lp);
+            com.minis.music.ui.CoverView cv = new com.minis.music.ui.CoverView(this);
+            cv.setLayoutParams(new LinearLayout.LayoutParams(Math.round(128*d), Math.round(128*d))); cv.setCornerDp(18f); col.addView(cv);
+            TextView name = new TextView(this); name.setText(a.name); name.setTextSize(12f); name.setTextColor(getColor(R.color.text_primary)); name.setMaxLines(1); name.setEllipsize(android.text.TextUtils.TruncateAt.END); name.setPadding(Math.round(3*d),Math.round(7*d),0,0); col.addView(name);
+            TextView sub = new TextView(this); sub.setText(a.artist); sub.setTextSize(9f); sub.setTextColor(getColor(R.color.text_secondary)); sub.setMaxLines(1); sub.setEllipsize(android.text.TextUtils.TruncateAt.END); sub.setPadding(Math.round(3*d),Math.round(2*d),0,0); col.addView(sub);
+            loadAlbumArt(a, coverPx, cv);
+            col.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openAlbum(a, TAB_ANALYTICS); } });
             listenRecentRow.addView(col);
         }
-        if (recent.isEmpty()) { TextView e=new TextView(this); e.setText("播放几首歌后，这里会出现最近播放"); e.setTextColor(getColor(R.color.text_secondary)); e.setTextSize(11f); listenRecentRow.addView(e); }
+        if (recentAlbums.isEmpty()) { TextView empty = new TextView(this); empty.setText("扫描曲库后，这里会出现最近添加的专辑"); empty.setTextColor(getColor(R.color.text_secondary)); empty.setTextSize(11f); listenRecentRow.addView(empty); }
     }
 
-    // ------------------------------------------------------------ 搜索页
-    /**
-     * 三个页面各自的搜索框。
-     *
-     * 范围：**只在本页内**（歌曲页搜到的都是歌，不会混入专辑/艺人）。
-     * 空搜索时恢复该页的完整列表，不改变原有排序。
-     */
     private void wirePageSearches() {
         android.text.TextWatcher songsW = new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}

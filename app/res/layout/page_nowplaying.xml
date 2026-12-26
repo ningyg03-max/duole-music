@@ -173,8 +173,8 @@
         <com.minis.music.ui.SquareBox
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
             android:paddingTop="2dp"
             android:paddingBottom="2dp">
 

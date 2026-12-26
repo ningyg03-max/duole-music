@@ -988,8 +988,16 @@ public class NowPlayingView extends FrameLayout {
         // 避免两处实现慢慢走偏（之前就是因为这里也写了一份，
         // 歌词模式下同样把主题背景色当收尾色，浅色主题就露出白底）
         lastDominant = ColorPicker.dominant(art);
-        // Sona：进度填充跟随当前专辑封面主色。
-        if (scrubber != null) scrubber.setColors(0x33FFFFFF, ColorPicker.darken(lastDominant, 1.45f));
+        int accent = ColorPicker.darken(lastDominant, 1.55f);
+        // Sona：进度、主播放键光环和歌词入口跟随当前专辑主色。
+        if (scrubber != null) scrubber.setColors(0x33FFFFFF, accent);
+        if (play != null) {
+            android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
+            g.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            g.setColor(0xFFFFFCF6);
+            g.setStroke(Math.round(3 * getResources().getDisplayMetrics().density), accent);
+            play.setBackground(g);
+        }
         applyLyricsScrim(lyricsMode);
     }
 
