@@ -131,6 +131,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     // 详情页状态
     private boolean detailShowing = false;
     private int detailFromTab = TAB_LIBRARY;
+    private int currentPage = TAB_LIBRARY;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -304,16 +305,20 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private void buildTabs() {
         LinearLayout bar = (LinearLayout) tabBarView;
         tabBar = new TabBar(this,
-                new int[]{R.drawable.ic_tab_library, R.drawable.ic_tab_songs,
-                        R.drawable.ic_tab_albums, R.drawable.ic_tab_artists,
-                        R.drawable.ic_tab_listen},
-                new String[]{"资料库", "歌曲", "专辑", "艺人", "聆听"});
+                new int[]{R.drawable.ic_tab_home, R.drawable.ic_tab_search,
+                        R.drawable.ic_tab_library, R.drawable.ic_tune},
+                new String[]{"首页", "探索", "曲库", "设置"});
         bar.addView(tabBar, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         tabBar.setOnTabSelected(new TabBar.OnTabSelected() {
             @Override
-            public void onSelected(int index) {
-                showTab(index);
+            public void onSelected(int nav) {
+                if (nav == 3) {
+                    tabBar.setSelectedSilently(navForPage(currentPage));
+                    openSettings();
+                } else if (nav == 0) showTab(TAB_ANALYTICS);
+                else if (nav == 1) showTab(TAB_SONGS);
+                else showTab(TAB_LIBRARY);
             }
         });
         showTab(TAB_LIBRARY);
@@ -329,6 +334,12 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         return true;
     }
 
+    private static int navForPage(int page) {
+        if (page == TAB_ANALYTICS) return 0;
+        if (page == TAB_SONGS) return 1;
+        return 2;
+    }
+
     private void showTab(int index) {
         hideDetail();
         // ★ 播放列表是盖在 Tab 页之上的浮层，切 Tab 时必须一起收起。
@@ -339,7 +350,8 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         for (int i = 0; i < pages.length; i++) {
             pages[i].setVisibility(i == index ? View.VISIBLE : View.GONE);
         }
-        tabBar.setSelectedSilently(index);
+        currentPage = index;
+        tabBar.setSelectedSilently(navForPage(index));
         resetHeaderOf(index);
         if (index == TAB_ANALYTICS) refreshListen();
     }
@@ -429,16 +441,17 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         return new java.util.Random().nextInt(size);
     }
 
-    private void goTab(int tab) {
-        tabBar.select(tab);
-        showTab(tab);
-    }
+    private void goTab(int tab) { showTab(tab); }
 
     private void renderLibrary() {
         ((TextView) findViewById(R.id.tileArtistsCount)).setText(library.artists.size() + " 位");
         ((TextView) findViewById(R.id.tileAlbumsCount)).setText(library.albums.size() + " 张");
         ((TextView) findViewById(R.id.tileSongsCount)).setText(library.tracks.size() + " 首");
         ((TextView) findViewById(R.id.tilePlaylistsCount)).setText(playlists.all().size() + " 个");
+        android.widget.TextView summary = (android.widget.TextView) findViewById(R.id.libSummary);
+        if (summary != null) summary.setText("LOCAL LIBRARY  ·  " + library.tracks.size() + " 首歌曲  /  "
+                + library.albums.size() + " 张专辑  /  " + library.artists.size() + " 位艺人  /  "
+                + playlists.all().size() + " 个播放列表");
 
         LinearLayout row = (LinearLayout) findViewById(R.id.recentRow);
         row.removeAllViews();
@@ -744,7 +757,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
             listenContinueTitle.setText(t.displayTitle());
             listenContinueSub.setText(t.displayArtist() + " · " + Track.formatDuration(listenLastPlay.positionMs) + " / " + Track.formatDuration(t.durationMs));
             listenContinueCover.setBitmap(null);
-            if (t.hasCover()) com.minis.music.util.CoverStore.load(this, t, Math.round(66*getResources().getDisplayMetrics().density), new com.minis.music.util.CoverStore.Cb(){ public void onCover(Bitmap bmp){ listenContinueCover.setBitmap(bmp); }});
+            if (t.hasCover()) com.minis.music.util.CoverStore.load(this, t, Math.round(92*getResources().getDisplayMetrics().density), new com.minis.music.util.CoverStore.Cb(){ public void onCover(Bitmap bmp){ listenContinueCover.setBitmap(bmp); }});
         }
         int frequent=0, ll=0;
         for (Track t : library.tracks) { if (t.playCount>0) frequent++; String p=t.path.toLowerCase(java.util.Locale.US); if (p.endsWith(".flac")||p.endsWith(".wav")||p.endsWith(".aiff")||p.endsWith(".ape")) ll++; }
@@ -3209,12 +3222,11 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         }
         if (detailShowing) {
             hideDetail();
-            tabBar.setSelectedSilently(detailFromTab);
             showTab(detailFromTab);
             return;
         }
-        if (tabBar != null && tabBar.selected() != TAB_LIBRARY) {
-            goTab(TAB_LIBRARY);
+        if (currentPage != TAB_LIBRARY) {
+            showTab(TAB_LIBRARY);
             return;
         }
         super.onBackPressed();
@@ -3336,7 +3348,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         if (hasAccess()) {
             permScreen.setVisibility(View.GONE);
             tabBarView.setVisibility(View.VISIBLE);
-            showTab(tabBar.selected());
+            showTab(currentPage);
             if (!scannedOnce) startScan();
         } else {
             permScreen.setVisibility(View.VISIBLE);

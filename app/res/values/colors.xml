@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Duole Music · 方案 A「暗夜红光」全局色板 -->
 <resources>
-    <color name="bg">#FF0B0B0F</color>
-    <color name="bg_elev">#FF18181D</color>
-    <color name="bg_row_press">#1FFFFFFF</color>
-    <color name="text_primary">#FFF5F5F7</color>
-    <color name="text_secondary">#FF9B9BA5</color>
-    <color name="text_tertiary">#FF6F6F79</color>
-    <color name="accent">#FFFA2D48</color>
-    <color name="divider">#16FFFFFF</color>
-    <color name="cover_placeholder">#FF222228</color>
-    <color name="cover_note">#33FFFFFF</color>
+    <color name="bg">#FF08090D</color>
+    <color name="bg_elev">#FF171922</color>
+    <color name="bg_row_press">#26FFFFFF</color>
+    <color name="text_primary">#FFF6F3ED</color>
+    <color name="text_secondary">#FF888B9B</color>
+    <color name="text_tertiary">#FF5F6272</color>
+    <color name="accent">#FFFF6557</color>
+    <color name="divider">#1FFFFFFF</color>
+    <color name="cover_placeholder">#FF22242F</color>
+    <color name="cover_note">#40FFFFFF</color>
     <color name="button_text">#FFFFFFFF</color>
-    <color name="notif_tint">#FF18181D</color>
-    <color name="pl_icon_bg">#26FA2D48</color>
-    <color name="on_dark_primary">#FFF5F5F7</color>
-    <color name="on_dark_secondary">#B8EBEBF5</color>
-    <color name="on_dark_tertiary">#73EBEBF5</color>
+    <color name="notif_tint">#FF171922</color>
+    <color name="pl_icon_bg">#24FF6557</color>
+    <color name="on_dark_primary">#FFF6F3ED</color>
+    <color name="on_dark_secondary">#B8F6F3ED</color>
+    <color name="on_dark_tertiary">#73F6F3ED</color>
+    <color name="iris">#FF8D7DFF</color>
+    <color name="mint">#FF5FE0BC</color>
 </resources>

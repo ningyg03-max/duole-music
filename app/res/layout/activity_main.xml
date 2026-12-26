@@ -63,6 +63,22 @@
                         android:tint="@color/text_primary"/>
                 </LinearLayout>
 
+                <TextView
+                    android:id="@+id/libSummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="16dp"
+                    android:layout_marginEnd="16dp"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_card"
+                    android:lineSpacingExtra="2dp"
+                    android:paddingStart="14dp"
+                    android:paddingTop="11dp"
+                    android:paddingEnd="14dp"
+                    android:paddingBottom="11dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="11sp"/>
+
                 <!-- 四宫格分类 -->
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -486,7 +502,7 @@
                     android:layout_marginStart="20dp"
                     android:layout_marginEnd="20dp"
                     android:background="@drawable/bg_search"
-                    android:hint="在歌曲中搜索"
+                    android:hint="搜索歌曲、歌手或专辑"
                     android:inputType="text"
                     android:imeOptions="actionSearch"
                     android:paddingStart="14dp"
@@ -512,7 +528,7 @@
                         android:layout_weight="1"
                         android:background="@drawable/bg_pill"
                         android:gravity="center"
-                        android:text="▶  播放"
+                        android:text="▶  播放全部"
                         android:textColor="@color/accent"
                         android:textSize="15sp"
                         android:textStyle="bold"/>
@@ -525,7 +541,7 @@
                         android:layout_marginStart="10dp"
                         android:background="@drawable/bg_pill"
                         android:gravity="center"
-                        android:text="⇄  随机播放"
+                        android:text="⇄  随机漫游"
                         android:textColor="@color/accent"
                         android:textSize="15sp"
                         android:textStyle="bold"/>
@@ -577,7 +593,7 @@
                 android:layout_marginEnd="20dp"
                 android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_search"
-                android:hint="搜索专辑"
+                android:hint="搜索专辑或艺人"
                 android:inputType="text"
                 android:imeOptions="actionSearch"
                 android:paddingStart="14dp"
@@ -677,18 +693,36 @@
             android:orientation="vertical"
             android:visibility="gone">
 
-            <TextView
+            <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:orientation="vertical"
                 android:paddingStart="20dp"
                 android:paddingEnd="20dp"
                 android:paddingTop="24dp"
-                android:paddingBottom="12dp"
-                android:text="聆听"
-                android:textColor="@color/text_primary"
-                android:textSize="34sp"
-                android:textStyle="bold"
-                android:letterSpacing="-0.025"/>
+                android:paddingBottom="12dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:id="@+id/homeKicker"
+                    android:letterSpacing="0.11"
+                    android:text="GOOD EVENING · YOUR DAILY MIX"
+                    android:textColor="@color/accent"
+                    android:textSize="9sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:text="找到你的频率。"
+                    android:textColor="@color/text_primary"
+                    android:textSize="31sp"
+                    android:fontFamily="serif"
+                    android:textStyle="italic"
+                    android:letterSpacing="-0.03"/>
+            </LinearLayout>
 
             <ScrollView
                 android:layout_width="match_parent"
@@ -708,7 +742,7 @@
                     <LinearLayout
                         android:id="@+id/listenContinueCard"
                         android:layout_width="match_parent"
-                        android:layout_height="108dp"
+                        android:layout_height="148dp"
                         android:background="@drawable/bg_online_card"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
@@ -716,8 +750,8 @@
 
                         <com.minis.music.ui.CoverView
                             android:id="@+id/listenContinueCover"
-                            android:layout_width="66dp"
-                            android:layout_height="66dp"/>
+                            android:layout_width="92dp"
+                            android:layout_height="92dp"/>
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -780,7 +814,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="为你混合"
+                            android:text="为你推荐 · MADE FOR YOU"
                             android:textColor="@color/text_primary"
                             android:textSize="19sp"
                             android:textStyle="bold"/>
@@ -956,7 +990,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="19dp"
-                        android:text="最近播放"
+                        android:text="继续探索 · RECENT"
                         android:textColor="@color/text_primary"
                         android:textSize="19sp"
                         android:textStyle="bold"/>
@@ -1127,9 +1161,12 @@
     <LinearLayout
         android:id="@+id/tabBar"
         android:layout_width="match_parent"
-        android:layout_height="54dp"
+        android:layout_height="58dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="6dp"
         android:orientation="horizontal"
-        android:background="@color/bg"
+        android:background="@drawable/bg_dock"
         android:paddingTop="6dp"/>
 </LinearLayout>
 

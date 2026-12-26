@@ -107,6 +107,13 @@ public class Queue {
         if (pos < 0) pos = 0;
     }
 
+    /** 仅预览下一首，不移动队列位置。 */
+    public Track peekNext() {
+        if (order.isEmpty() || pos < 0) return null;
+        if (pos + 1 < order.size()) return order.get(pos + 1);
+        return repeat == REPEAT_OFF ? null : order.get(0);
+    }
+
     public Track next() {
         if (order.isEmpty()) return null;
         if (pos + 1 < order.size()) {

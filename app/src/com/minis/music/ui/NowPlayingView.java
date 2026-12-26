@@ -540,7 +540,7 @@ public class NowPlayingView extends FrameLayout {
     }
 
     // ------------------------------------------------------------ 控件自动隐藏
-    private static final long AUTO_HIDE_MS = 4000;
+    private static final long AUTO_HIDE_MS = 3000;
 
     /** 重新开始计时：任何操作都算"还在用" */
     private void resetAutoHide() {

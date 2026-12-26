@@ -122,6 +122,19 @@
             </LinearLayout>
 
             <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="22dp"
+                android:layout_marginEnd="4dp"
+                android:background="@drawable/bg_online_badge"
+                android:gravity="center"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="● LIVE"
+                android:textColor="#FFFF8A76"
+                android:textSize="8sp"
+                android:textStyle="bold"/>
+
+            <TextView
                 android:id="@+id/npStar"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
@@ -287,12 +300,15 @@
 
                 <TextView
                     android:id="@+id/npPlay"
-                    android:layout_width="64dp"
-                    android:layout_height="64dp"
+                    android:layout_width="67dp"
+                    android:layout_height="67dp"
+                    android:background="@drawable/bg_np_play"
                     android:gravity="center"
+                    android:paddingStart="2dp"
                     android:text="▶"
-                    android:textColor="@color/on_dark_primary"
-                    android:textSize="30sp"/>
+                    android:textColor="#FF15131B"
+                    android:textSize="25sp"
+                    android:textStyle="bold"/>
 
                 <TextView
                     android:id="@+id/npNext"
@@ -337,6 +353,53 @@
                     android:src="@drawable/ic_repeat"
                     android:background="?android:attr/selectableItemBackgroundBorderless"
                     android:contentDescription="循环"/>
+            </LinearLayout>
+
+            <!-- Sona 玻璃工具栏：歌词 / 收藏 / 队列 -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="46dp"
+                android:layout_marginStart="20dp"
+                android:layout_marginTop="6dp"
+                android:layout_marginEnd="20dp"
+                android:background="@drawable/bg_glass_bar"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp">
+
+                <TextView
+                    android:id="@+id/npToolLyrics"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="词  歌词"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/npToolFavorite"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="♡  收藏"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/npToolQueue"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="☷  队列"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"/>
             </LinearLayout>
         </LinearLayout>
 
