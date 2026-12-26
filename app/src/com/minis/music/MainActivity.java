@@ -790,7 +790,9 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         } else {
             Track t = listenContinueTrack;
             listenContinueTitle.setText(t.displayTitle());
-            listenContinueSub.setText(t.displayArtist() + " · " + Track.formatDuration(listenLastPlay.positionMs) + " / " + Track.formatDuration(t.durationMs));
+            String posText = listenLastPlay.positionMs > 0
+                    ? Track.formatDuration(listenLastPlay.positionMs) : "0:00";
+            listenContinueSub.setText(t.displayArtist() + " · " + posText + " / " + Track.formatDuration(t.durationMs));
             listenContinueCover.setBitmap(null);
             if (t.hasCover()) com.minis.music.util.CoverStore.load(this, t, Math.round(80*getResources().getDisplayMetrics().density), new com.minis.music.util.CoverStore.Cb(){ public void onCover(Bitmap bmp){ listenContinueCover.setBitmap(bmp); }});
         }
