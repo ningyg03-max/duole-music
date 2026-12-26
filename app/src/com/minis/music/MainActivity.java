@@ -3630,7 +3630,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         miniCover.setTag(R.id.cover, t.path);
         miniCover.setBitmap(null);
         if (t.hasCover()) {
-            int px = Math.round(40 * getResources().getDisplayMetrics().density);
+            int px = Math.round(46 * getResources().getDisplayMetrics().density);
             CoverStore.load(this, t, px, new CoverStore.Cb() {
                 @Override
                 public void onCover(Bitmap bmp) {

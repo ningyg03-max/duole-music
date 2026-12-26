@@ -1013,30 +1013,31 @@
     </FrameLayout>
 
     <!-- ==================== 迷你播放条 ==================== -->
+    <!-- 迷你播放条：和探索页歌曲行同一套卡片样式（bg_track_row，14dp 圆角 + 细描边） -->
     <LinearLayout
         android:id="@+id/mini"
         android:layout_width="match_parent"
-        android:layout_height="58dp"
-        android:layout_marginStart="14dp"
-        android:layout_marginEnd="14dp"
-        android:layout_marginBottom="5dp"
+        android:layout_height="62dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="3dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
-        android:paddingStart="10dp"
-        android:paddingEnd="6dp"
-        android:background="@drawable/bg_dock"
+        android:paddingStart="12dp"
+        android:paddingEnd="8dp"
+        android:background="@drawable/bg_track_row"
         android:visibility="gone">
 
         <com.minis.music.ui.CoverView
             android:id="@+id/miniCover"
-            android:layout_width="40dp"
-            android:layout_height="40dp"/>
+            android:layout_width="46dp"
+            android:layout_height="46dp"/>
 
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:layout_marginStart="11dp"
+            android:layout_marginStart="12dp"
             android:orientation="vertical">
 
             <TextView
@@ -1046,16 +1047,17 @@
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:textColor="@color/text_primary"
-                android:textSize="14sp"/>
+                android:textSize="15sp"/>
 
             <TextView
                 android:id="@+id/miniArtist"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
                 android:maxLines="1"
                 android:ellipsize="end"
                 android:textColor="@color/text_secondary"
-                android:textSize="12sp"/>
+                android:textSize="13sp"/>
         </LinearLayout>
 
         <TextView
@@ -1086,22 +1088,17 @@
             android:textColor="@color/text_primary"/>
     </LinearLayout>
 
-    <!-- ==================== 底部 Tab ==================== -->
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/divider"/>
-
+    <!-- ==================== 底部 Tab（同歌曲行卡片样式） ==================== -->
     <LinearLayout
         android:id="@+id/tabBar"
         android:layout_width="match_parent"
-        android:layout_height="58dp"
-        android:layout_marginStart="14dp"
-        android:layout_marginEnd="14dp"
-        android:layout_marginBottom="6dp"
+        android:layout_height="62dp"
+        android:layout_marginStart="10dp"
+        android:layout_marginEnd="10dp"
+        android:layout_marginBottom="4dp"
         android:orientation="horizontal"
-        android:background="@drawable/bg_dock"
-        android:paddingTop="6dp"/>
+        android:background="@drawable/bg_track_row"
+        android:paddingTop="4dp"/>
 </LinearLayout>
 
     <com.minis.music.ui.NowPlayingView
