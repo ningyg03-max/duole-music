@@ -128,6 +128,7 @@ public class PlayerService extends Service {
     private AudioFocusRequest focusRequest;
     private final Queue queue = new Queue();
     private Runnable sleepTask;
+    private Runnable sleepFadeTask;
     private long sleepDeadline;
     private boolean sleepAfterTrack;
 
@@ -484,22 +485,44 @@ public class PlayerService extends Service {
         if (minutes <= 0) return;
         sleepDeadline = System.currentTimeMillis() + minutes * 60_000L;
         sleepTask = new Runnable() {
-            @Override public void run() {
-                if (isPlaying()) pause();
-                sleepDeadline = 0;
-                sleepTask = null;
-                try { android.widget.Toast.makeText(getApplicationContext(),
-                        "睡眠定时：已暂停播放", android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
-            }
+            @Override public void run() { startSleepFadeAndPause(); }
         };
         main.postDelayed(sleepTask, minutes * 60_000L);
     }
 
     public void cancelSleepTimer() {
         if (sleepTask != null) main.removeCallbacks(sleepTask);
-        sleepTask = null;
+        if (sleepFadeTask != null) main.removeCallbacks(sleepFadeTask);
+        sleepTask = null; sleepFadeTask = null;
+        restoreSleepVolume();
         sleepDeadline = 0;
         sleepAfterTrack = false;
+    }
+
+    /** 睡眠定时最后 4 秒平滑淡出，再暂停并恢复音量，避免突然静音。 */
+    private void startSleepFadeAndPause() {
+        final int steps = 20;
+        final int[] step = {0};
+        sleepFadeTask = new Runnable() {
+            @Override public void run() {
+                if (step[0] >= steps) {
+                    if (isPlaying()) pause();
+                    restoreSleepVolume();
+                    sleepFadeTask = null; sleepTask = null; sleepDeadline = 0;
+                    try { android.widget.Toast.makeText(getApplicationContext(), "睡眠定时：已暂停播放", android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
+                    return;
+                }
+                float v = 1f - (step[0] + 1) / (float) steps;
+                try { if (hires != null) hires.setVolume(v); if (mp != null) mp.setVolume(v, v); } catch (Throwable ignored) {}
+                step[0]++;
+                main.postDelayed(this, 200);
+            }
+        };
+        main.post(sleepFadeTask);
+    }
+
+    private void restoreSleepVolume() {
+        try { if (hires != null) hires.setVolume(1f); if (mp != null) mp.setVolume(1f, 1f); } catch (Throwable ignored) {}
     }
 
     /** 播完当前歌曲后暂停；先推进到下一首但保持暂停。 */

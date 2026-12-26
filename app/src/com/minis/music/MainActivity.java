@@ -376,12 +376,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
 
     // ------------------------------------------------------------ 资料库页
     private void wireLibraryPage() {
-        findViewById(R.id.btnSettings).setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openSettings();
-            }
-        });
         findViewById(R.id.tileArtists).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

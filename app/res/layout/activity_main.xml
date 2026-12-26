@@ -51,16 +51,6 @@
                         android:textSize="34sp"
                         android:textStyle="bold"
                         android:letterSpacing="-0.02"/>
-
-                    <ImageView
-                        android:id="@+id/btnSettings"
-                        android:layout_width="38dp"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_circle_elev"
-                        android:contentDescription="设置"
-                        android:padding="8dp"
-                        android:src="@drawable/ic_tune"
-                        android:tint="@color/text_primary"/>
                 </LinearLayout>
 
                 <TextView
