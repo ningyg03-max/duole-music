@@ -99,6 +99,20 @@ public class Queue {
         if (oi >= 0) original.add(Math.min(original.size(), oi + 1), t); else original.add(t);
     }
 
+    /** 从队列移除指定位置；当前播放歌曲不可移除。 */
+    public Track removeAt(int i) {
+        if (i < 0 || i >= order.size() || i == pos) return null;
+        Track removed = order.remove(i);
+        int oi = identityIndex(original, removed);
+        if (oi >= 0) original.remove(oi);
+        if (i < pos) pos--;
+        return removed;
+    }
+
+    public Track removeNext() {
+        return (pos >= 0 && pos + 1 < order.size()) ? removeAt(pos + 1) : null;
+    }
+
     /** 队列增强：添加到队列末尾。 */
     public void append(Track t) {
         if (t == null) return;

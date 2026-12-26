@@ -74,6 +74,22 @@
             android:layout_width="9dp"
             android:layout_height="1dp"/>
 
+        <Space
+            android:layout_width="8dp"
+            android:layout_height="1dp"/>
+
+        <TextView
+            android:id="@+id/queueRemoveNext"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@drawable/bg_action_pill"
+            android:gravity="center"
+            android:text="移除下一首"
+            android:textColor="@color/accent"
+            android:textSize="11sp"
+            android:textStyle="bold"/>
+
         <TextView
             android:id="@+id/queueSave"
             android:layout_width="0dp"

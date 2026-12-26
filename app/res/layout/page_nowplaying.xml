@@ -184,46 +184,87 @@
                 android:layout_height="match_parent"/>
         </com.minis.music.ui.SquareBox>
 
-        <!-- 歌名 / 艺人 -->
-        <TextView
-            android:id="@+id/npTitle"
+        <!-- 当前歌曲信息 + Up Next：左右分栏，避免任何重叠 -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
+            android:gravity="top"
+            android:orientation="horizontal"
             android:paddingStart="30dp"
-            android:paddingEnd="30dp"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/on_dark_primary"
-            android:textSize="26sp"
-            android:textStyle="bold"
-            android:letterSpacing="-0.02"/>
+            android:paddingEnd="28dp">
 
-        <TextView
-            android:id="@+id/npArtist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:paddingStart="30dp"
-            android:paddingEnd="30dp"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/on_dark_secondary"
-            android:textSize="16sp"/>
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
 
-        <!-- 实际输出规格（降没降规，看这行数字） -->
-        <TextView
-            android:id="@+id/npOutput"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:paddingStart="30dp"
-            android:paddingEnd="30dp"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/on_dark_tertiary"
-            android:textSize="10sp"
-            android:visibility="gone"/>
+                <TextView
+                    android:id="@+id/npTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:fontFamily="serif"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="26sp"
+                    android:textStyle="italic"
+                    android:letterSpacing="-0.02"/>
+
+                <TextView
+                    android:id="@+id/npArtist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:textColor="@color/on_dark_secondary"
+                    android:textSize="16sp"/>
+
+                <TextView
+                    android:id="@+id/npOutput"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:maxLines="2"
+                    android:textColor="@color/on_dark_tertiary"
+                    android:textSize="10sp"
+                    android:visibility="gone"/>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/npUpNextInfo"
+                android:layout_width="132dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:gravity="end"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/npUpNextTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/npUpNextArtist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:ellipsize="end"
+                    android:gravity="end"
+                    android:maxLines="1"
+                    android:textColor="@color/on_dark_secondary"
+                    android:textSize="9sp"/>
+            </LinearLayout>
+        </LinearLayout>
 
         <!-- 歌词模式专用：这个 weight=1 把下面的控件推到屏幕底部。
              封面模式下它是 GONE（那时由末尾的 npSpacer 负责留白到底）。 -->
@@ -355,63 +396,6 @@
                     android:contentDescription="循环"/>
             </LinearLayout>
 
-            <!-- Sona 玻璃工具栏：歌词 / 收藏 / 队列 -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="46dp"
-                android:layout_marginStart="20dp"
-                android:layout_marginTop="6dp"
-                android:layout_marginEnd="20dp"
-                android:background="@drawable/bg_glass_bar"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingStart="8dp"
-                android:paddingEnd="8dp">
-
-                <TextView
-                    android:id="@+id/npToolLyrics"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="词  歌词"
-                    android:textColor="@color/on_dark_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold"/>
-
-                <TextView
-                    android:id="@+id/npToolFavorite"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="◉  输出"
-                    android:textColor="@color/on_dark_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold"/>
-
-                <TextView
-                    android:id="@+id/npToolQueue"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="☷  队列"
-                    android:textColor="@color/on_dark_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold"/>
-
-                <TextView
-                    android:id="@+id/npToolMore"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="⋯  更多"
-                    android:textColor="@color/on_dark_primary"
-                    android:textSize="11sp"
-                    android:textStyle="bold"/>
-            </LinearLayout>
         </LinearLayout>
 
         <!-- 封面模式专用：整块内容贴在上半部分，空白落在最底部。 -->

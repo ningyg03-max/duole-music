@@ -89,6 +89,8 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private com.minis.music.data.LastPlay listenLastPlay;
     private int analyticsRange = com.minis.music.data.Analytics.RANGE_WEEK;
     private int songFilterMode = 0;
+    private final android.os.Handler searchHistoryHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private String searchHistoryPending = "";
     private final android.os.Handler sleepHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable sleepRunnable;
     private EditText searchSongs, searchAlbums, searchArtists;
@@ -876,7 +878,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
 
     private void filterSongs(String q) {
         if (songRvAdapter == null) return;
-        List<Track> base = new ArrayList<>();
+        List<Track> base = new ArrayList<Track>();
         for (Track t : library.tracks) {
             String p = t.path.toLowerCase(java.util.Locale.US);
             if (songFilterMode == 1 && !(p.endsWith(".flac") || p.endsWith(".wav") || p.endsWith(".aiff") || p.endsWith(".ape") || p.endsWith(".wv"))) continue;
@@ -885,12 +887,65 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         if (songFilterMode == 2) java.util.Collections.sort(base, new java.util.Comparator<Track>() { public int compare(Track a, Track b) { return Long.compare(b.mtime, a.mtime); } });
         else if (songFilterMode == 3) java.util.Collections.sort(base, new java.util.Comparator<Track>() { public int compare(Track a, Track b) { return Integer.compare(b.playCount, a.playCount); } });
         String k = q == null ? "" : q.trim();
-        if (k.length() == 0) { songRvAdapter.submit(base); return; }
-        List<Track> hits = new ArrayList<>();
-        String lower = k.toLowerCase(java.util.Locale.getDefault());
-        for (Track t : base) if (t.displayTitle().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayArtist().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayAlbum().toLowerCase(java.util.Locale.getDefault()).contains(lower)
-                    || (t.genre != null && t.genre.toLowerCase(java.util.Locale.getDefault()).contains(lower))) hits.add(t);
+        if (k.length() >= 2) { searchHistoryPending = k; searchHistoryHandler.removeCallbacksAndMessages(null); searchHistoryHandler.postDelayed(new Runnable() { public void run() { saveSearchTerm(searchHistoryPending); } }, 900); }
+        if (k.length() == 0) { songRvAdapter.submit(base); renderExploreGlobal(base.size(), 0, 0, 0, false); return; }
+        List<Track> hits = new ArrayList<Track>(); String lower = k.toLowerCase(java.util.Locale.getDefault());
+        for (Track t : base) if (t.displayTitle().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayArtist().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayAlbum().toLowerCase(java.util.Locale.getDefault()).contains(lower) || (t.genre != null && t.genre.toLowerCase(java.util.Locale.getDefault()).contains(lower))) hits.add(t);
         songRvAdapter.submit(hits);
+        renderExploreGlobal(hits.size(), library.searchAlbums(k).size(), library.searchArtists(k).size(), countMatchingPlaylists(lower), true);
+    }
+
+    private int countMatchingPlaylists(String lower) {
+        int n = 0; for (com.minis.music.data.Playlist p : playlists.all()) if (p.name != null && p.name.toLowerCase(java.util.Locale.getDefault()).contains(lower)) n++; return n;
+    }
+
+    /** Explore 全局搜索：歌曲列表 + 专辑/艺人/歌单快捷结果。 */
+    private void renderExploreGlobal(int songs, int albums, int artists, int lists, boolean searching) {
+        android.widget.TextView hint = (android.widget.TextView) findViewById(R.id.exploreResultHint);
+        if (hint != null) hint.setText(searching ? "歌曲 " + songs + " · 专辑 " + albums + " · 艺人 " + artists + " · 歌单 " + lists : "共 " + songs + " 首歌曲");
+        android.view.View scroll = findViewById(R.id.exploreExtrasScroll);
+        android.widget.LinearLayout row = (android.widget.LinearLayout) findViewById(R.id.exploreExtrasRow);
+        if (scroll == null || row == null) return;
+        row.removeAllViews();
+        if (!searching) {
+            List<String> history = loadSearchHistory();
+            for (int i = 0; i < Math.min(6, history.size()); i++) { final String term = history.get(i); addExploreChip(row, "最近 · " + term, new android.view.View.OnClickListener() { public void onClick(android.view.View v) { if (searchSongs != null) { searchSongs.setText(term); searchSongs.setSelection(term.length()); } } }); }
+            if (!history.isEmpty()) addExploreChip(row, "清空历史", new android.view.View.OnClickListener() { public void onClick(android.view.View v) { getSharedPreferences("explore_prefs", MODE_PRIVATE).edit().remove("search_history").apply(); renderExploreGlobal(songs, 0, 0, 0, false); } });
+            scroll.setVisibility(row.getChildCount() == 0 ? android.view.View.GONE : android.view.View.VISIBLE); return;
+        }
+        String k = searchSongs == null ? "" : searchSongs.getText().toString().trim();
+        String lower = k.toLowerCase(java.util.Locale.getDefault());
+        int added = 0;
+        for (final com.minis.music.data.Album a : library.searchAlbums(k)) {
+            if (added++ >= 2) break; addExploreChip(row, "专辑 · " + a.name, new android.view.View.OnClickListener() { public void onClick(android.view.View v) { openAlbum(a, TAB_SONGS); } });
+        }
+        for (final com.minis.music.data.Artist a : library.searchArtists(k)) {
+            if (added++ >= 4) break; addExploreChip(row, "艺人 · " + a.name, new android.view.View.OnClickListener() { public void onClick(android.view.View v) { openArtist(a); } });
+        }
+        for (final com.minis.music.data.Playlist p : playlists.all()) {
+            if (added >= 6) break;
+            if (p.name != null && p.name.toLowerCase(java.util.Locale.getDefault()).contains(lower)) {
+                added++; addExploreChip(row, "歌单 · " + p.name, new android.view.View.OnClickListener() { public void onClick(android.view.View v) { openPlaylistDetail(p); } });
+            }
+        }
+        scroll.setVisibility(added == 0 ? android.view.View.GONE : android.view.View.VISIBLE);
+    }
+
+    private List<String> loadSearchHistory() {
+        List<String> out = new ArrayList<String>();
+        try { org.json.JSONArray a = new org.json.JSONArray(getSharedPreferences("explore_prefs", MODE_PRIVATE).getString("search_history", "[]")); for (int i = 0; i < a.length(); i++) { String v = a.optString(i, ""); if (v.length() > 0) out.add(v); } } catch (Throwable ignored) {}
+        return out;
+    }
+    private void saveSearchTerm(String term) {
+        String t = term == null ? "" : term.trim(); if (t.length() < 2) return; List<String> list = loadSearchHistory(); list.remove(t); list.add(0, t); while (list.size() > 8) list.remove(list.size() - 1); org.json.JSONArray a = new org.json.JSONArray(); for (String v : list) a.put(v); getSharedPreferences("explore_prefs", MODE_PRIVATE).edit().putString("search_history", a.toString()).apply();
+    }
+
+    private void addExploreChip(android.widget.LinearLayout row, String text, android.view.View.OnClickListener click) {
+        android.widget.TextView chip = new android.widget.TextView(this);
+        float d = getResources().getDisplayMetrics().density;
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(32*d)); lp.rightMargin = Math.round(7*d); chip.setLayoutParams(lp);
+        chip.setBackgroundResource(R.drawable.bg_action_pill); chip.setGravity(android.view.Gravity.CENTER); chip.setPadding(Math.round(11*d),0,Math.round(11*d),0);
+        chip.setText(text); chip.setTextColor(getColor(R.color.text_primary)); chip.setTextSize(11f); chip.setTypeface(null, android.graphics.Typeface.BOLD); chip.setOnClickListener(click); row.addView(chip);
     }
 
     private void filterAlbums(String q) {
@@ -1650,7 +1705,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private void showNowPlayingMenu() {
         final Track cur = svc == null ? null : svc.current();
         final String[] items = {"添加到播放列表", "下一首播放", "添加到队列末尾", "播放队列",
-                "睡眠定时", "联网查找歌词/封面", "查看这首歌的专辑"};
+                "睡眠定时", "联网查找歌词/封面", "查看这首歌的专辑", "歌词提前 0.2 秒", "歌词延后 0.2 秒"};
         new android.app.AlertDialog.Builder(this)
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int which) {
@@ -1661,16 +1716,19 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                         else if (which == 4) showSleepTimerDialog();
                         else if (which == 5) fetchOnline(cur);
                         else if (which == 6 && cur != null) { Album a = findAlbumOf(cur); if (a != null) { closeNowPlaying(); openAlbum(a, TAB_ALBUMS); } }
+                        else if (which == 7) { if (nowPlaying.adjustLyricsOffset(-200)) toast("歌词已提前 0.2 秒"); else toast("这首歌没有可调整的歌词"); }
+                        else if (which == 8) { if (nowPlaying.adjustLyricsOffset(200)) toast("歌词已延后 0.2 秒"); else toast("这首歌没有可调整的歌词"); }
                     }
                 }).show();
     }
 
     private void showSleepTimerDialog() {
-        String[] opts = {"关闭定时", "15 分钟后暂停", "30 分钟后暂停", "45 分钟后暂停", "60 分钟后暂停"};
+        String[] opts = {"关闭定时", "15 分钟后暂停", "30 分钟后暂停", "45 分钟后暂停", "60 分钟后暂停", "播完当前歌曲后暂停"};
         new android.app.AlertDialog.Builder(this).setTitle("睡眠定时").setItems(opts,
                 new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int which) {
                         if (which == 0) { cancelSleepTimer(); toast("已关闭睡眠定时"); return; }
+                        if (which == 5) { if (svc == null) toast("播放服务还没准备好"); else { svc.setSleepAfterCurrentTrack(); toast("将在当前歌曲结束后暂停"); } return; }
                         int min = which * 15;
                         scheduleSleep(min);
                     }
@@ -2847,7 +2905,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
 
         // 拖动重排：长按后上下拖
         ItemTouchHelper helper = new ItemTouchHelper(
-                new ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP | ItemTouchHelper.DOWN, 0) {
+                new ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP | ItemTouchHelper.DOWN, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
                     @Override
                     public boolean onMove(RecyclerView rv, RecyclerView.ViewHolder src,
                                           RecyclerView.ViewHolder dst) {
@@ -2863,7 +2921,16 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
 
                     @Override
                     public void onSwiped(RecyclerView.ViewHolder vh, int direction) {
-                        // 不做滑动删除（删除单曲没必要，而且容易误触）
+                        int p = vh.getBindingAdapterPosition();
+                        if (svc == null || p == RecyclerView.NO_POSITION) return;
+                        if (p == svc.queue().index()) {
+                            toast("当前播放歌曲不能移除");
+                            queueRvAdapter.notifyItemChanged(p);
+                            return;
+                        }
+                        svc.removeQueueItem(p);
+                        refreshQueue();
+                        toast("已从播放队列移除");
                     }
 
                     @Override
@@ -2890,6 +2957,10 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
             @Override public void onClick(View v) {
                 if (svc != null) { svc.clearUpcoming(); refreshQueue(); toast("已清空接下来的歌曲"); }
             }
+        });
+        View qRemoveNext = findViewById(R.id.queueRemoveNext);
+        if (qRemoveNext != null) qRemoveNext.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (svc != null) { svc.removeNextInQueue(); refreshQueue(); toast("已移除下一首"); } }
         });
         View qSave = findViewById(R.id.queueSave);
         if (qSave != null) qSave.setOnClickListener(new View.OnClickListener() {
@@ -3340,6 +3411,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     @Override
     public void onQueueChanged() {
         if (queueOpen) refreshQueue();
+        if (nowPlaying != null) nowPlaying.refreshUpNext();
     }
 
     @Override

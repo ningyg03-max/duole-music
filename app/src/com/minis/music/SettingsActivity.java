@@ -55,6 +55,19 @@ public class SettingsActivity extends Activity {
             }
         });
 
+        View themeBtn = findViewById(R.id.setTheme);
+        if (themeBtn != null) themeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (android.os.Build.VERSION.SDK_INT >= 31) {
+                    android.app.UiModeManager um = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
+                    boolean dark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+                    um.setApplicationNightMode(dark ? android.app.UiModeManager.MODE_NIGHT_NO : android.app.UiModeManager.MODE_NIGHT_YES);
+                    Toast.makeText(SettingsActivity.this, dark ? "已切换为 Soft Daylight" : "已切换为 Dark Studio", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(SettingsActivity.this, "系统版本不支持应用内主题切换", Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
         findViewById(R.id.setRescan).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

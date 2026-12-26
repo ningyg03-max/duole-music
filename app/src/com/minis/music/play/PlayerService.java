@@ -129,6 +129,7 @@ public class PlayerService extends Service {
     private final Queue queue = new Queue();
     private Runnable sleepTask;
     private long sleepDeadline;
+    private boolean sleepAfterTrack;
 
     private Track current;
     private boolean pausedByFocusLoss;
@@ -457,6 +458,16 @@ public class PlayerService extends Service {
         notifyQueueChanged();
     }
 
+    /** 移除下一首待播歌曲。 */
+    public void removeNextInQueue() {
+        if (queue.removeNext() != null) notifyQueueChanged();
+    }
+
+    /** 移除队列中指定位置（当前歌曲会被拒绝）。 */
+    public void removeQueueItem(int index) {
+        if (queue.removeAt(index) != null) notifyQueueChanged();
+    }
+
     /** 清空接下来要播的歌曲，保留当前曲目 */
     public void clearUpcoming() {
         if (queue.index() < 0) return;
@@ -488,7 +499,11 @@ public class PlayerService extends Service {
         if (sleepTask != null) main.removeCallbacks(sleepTask);
         sleepTask = null;
         sleepDeadline = 0;
+        sleepAfterTrack = false;
     }
+
+    /** 播完当前歌曲后暂停；先推进到下一首但保持暂停。 */
+    public void setSleepAfterCurrentTrack() { cancelSleepTimer(); sleepAfterTrack = true; }
 
     public long sleepRemainingMs() {
         return sleepDeadline <= 0 ? 0 : Math.max(0, sleepDeadline - System.currentTimeMillis());
@@ -1003,9 +1018,10 @@ public class PlayerService extends Service {
             com.minis.music.data.PlayStats.save(this, queue.list());
         }
         Track n = queue.advanceAuto();
-        if (n == null) {
-            notifyPlayState(false);
-            updateSession();
+        if (n == null) { notifyPlayState(false); updateSession(); return; }
+        if (sleepAfterTrack) {
+            sleepAfterTrack = false; play(n); pause();
+            try { android.widget.Toast.makeText(getApplicationContext(), "睡眠定时：当前歌曲已结束", android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
             return;
         }
         play(n);

@@ -61,8 +61,12 @@ public class NowPlayingView extends FrameLayout {
     private View close, more;
     private String lyricsLine = "";
     private Scrubber scrubber;
+    private View upNextBar;
+    private CoverView upNextCover;
+    private TextView upNextTitle, upNextArtist;
     private LyricsView lyrics;
     private boolean lyricsMode = false;
+    private int lyricUserOffset = 0;
     private LrcParser.Lrc loadedLrc;
     private String lrcForPath = "";
 
@@ -120,6 +124,9 @@ public class NowPlayingView extends FrameLayout {
         more = findViewById(R.id.npMore);
         source = (TextView) findViewById(R.id.npSource);
         scrubber = (Scrubber) findViewById(R.id.npScrubber);
+        upNextBar = findViewById(R.id.npUpNextInfo);
+        upNextTitle = (TextView) findViewById(R.id.npUpNextTitle);
+        upNextArtist = (TextView) findViewById(R.id.npUpNextArtist);
         lyrics = (LyricsView) findViewById(R.id.npLyrics);
         outputLine = (TextView) findViewById(R.id.npOutput);
         if (cover != null && cover.getParent() instanceof View) {
@@ -657,6 +664,16 @@ public class NowPlayingView extends FrameLayout {
         updatePlayIcon();
     }
 
+    /** 在标题右侧显示下一首歌名和专辑；只展示，不可点击切歌。 */
+    public void refreshUpNext() {
+        if (upNextBar == null || upNextTitle == null) return;
+        Track n = svc == null ? null : svc.queue().peekNext();
+        if (n == null) { upNextBar.setVisibility(GONE); return; }
+        upNextBar.setVisibility(VISIBLE);
+        upNextTitle.setText(n.displayTitle());
+        upNextArtist.setText(n.displayArtist());
+    }
+
     public void setTrack(Track t) {
         if (t == null) return;
         boundTrack = t;
@@ -667,6 +684,7 @@ public class NowPlayingView extends FrameLayout {
         resetClock();
         updatePlayIcon();
         updateToggles();
+        refreshUpNext();
         scrubber.setProgress(0f);
         elapsed.setText("0:00");
         remain.setText("-" + Track.formatDuration(t.durationMs));
@@ -699,6 +717,27 @@ public class NowPlayingView extends FrameLayout {
      * 批量补全会把 .lrc 写进文件夹并回填 lrcPath，但播放页已经加载过这一首
      * （loadedLrc 有缓存），不主动重载就还是显示"暂无歌词"。
      */
+    /** 歌词时间偏移：正数=歌词延后，负数=歌词提前。 */
+    public boolean adjustLyricsOffset(int deltaMs) {
+        if (loadedLrc == null || loadedLrc.isEmpty()) return false;
+        loadedLrc.offsetMs += deltaMs;
+        lyricUserOffset += deltaMs;
+        if (boundTrack != null) getContext().getSharedPreferences("lyric_prefs", 0).edit().putInt("offset_" + Math.abs(boundTrack.path.hashCode()), lyricUserOffset).apply();
+        lyrics.setLrc(loadedLrc);
+        if (svc != null) lyrics.setPosition(svc.position());
+        int sec = loadedLrc.offsetMs / 1000;
+        source.setText(lyricsSourceText(loadedLrc) + " · 偏移 " + (loadedLrc.offsetMs >= 0 ? "+" : "") + String.format(java.util.Locale.CHINA, "%.1f", loadedLrc.offsetMs / 1000f) + "s");
+        return true;
+    }
+
+    public boolean resetLyricsOffset() {
+        if (loadedLrc == null || loadedLrc.isEmpty()) return false;
+        loadedLrc.offsetMs -= lyricUserOffset; lyricUserOffset = 0;
+        if (boundTrack != null) getContext().getSharedPreferences("lyric_prefs", 0).edit().remove("offset_" + Math.abs(boundTrack.path.hashCode())).apply();
+        lyrics.setLrc(loadedLrc); if (svc != null) lyrics.setPosition(svc.position());
+        source.setText(lyricsSourceText(loadedLrc)); return true;
+    }
+
     public void reloadLyricsNow() {
         if (boundTrack != null) loadLyrics(boundTrack);
     }
@@ -724,10 +763,11 @@ public class NowPlayingView extends FrameLayout {
                     public void run() {
                         if (boundTrack == null || !boundTrack.path.equals(t.path)) return;
                         loadedLrc = l;
+                        lyricUserOffset = getContext().getSharedPreferences("lyric_prefs", 0).getInt("offset_" + Math.abs(t.path.hashCode()), 0);
+                        if (l != null) l.offsetMs += lyricUserOffset;
                         lyrics.setLrc(l);
                         lyrics.setColors(activeTextColor(), 0x8CFFFFFF);
-                        // 没时间轴的歌词按行均分过，得告诉用户这不是精确同步
-                        source.setText(lyricsSourceText(l));
+                        source.setText(lyricsSourceText(l) + (lyricUserOffset == 0 ? "" : " · 偏移 " + (lyricUserOffset >= 0 ? "+" : "") + String.format(java.util.Locale.CHINA, "%.1f", lyricUserOffset / 1000f) + "s"));
                     }
                 });
             }
