@@ -84,10 +84,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private TextView miniTitle, miniArtist, miniPlay, miniPrev, miniNext;
     private CoverView miniCover;
     private LinearLayout analyticsBody;
-    private TextView listenContinueTitle, listenContinueSub;
-    private com.minis.music.ui.CoverView listenContinueCover;
-    private Track listenContinueTrack;
-    private com.minis.music.data.LastPlay listenLastPlay;
     private int analyticsRange = com.minis.music.data.Analytics.RANGE_WEEK;
     private int songFilterMode = 0;
     private final android.os.Handler searchHistoryHandler = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -160,7 +156,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         wireSongsPage();
         wireAlbumsPage();
         wireArtistsPage();
-        wireListenPage();
         wireMiniBar();
         wirePermission();
 
@@ -258,9 +253,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         miniNext = (TextView) findViewById(R.id.miniNext);
         miniCover = (CoverView) findViewById(R.id.miniCover);
 
-        listenContinueTitle = (TextView) findViewById(R.id.listenContinueTitle);
-        listenContinueSub = (TextView) findViewById(R.id.listenContinueSub);
-        listenContinueCover = (com.minis.music.ui.CoverView) findViewById(R.id.listenContinueCover);
         searchSongs = (EditText) findViewById(R.id.searchSongs);
         searchAlbums = (EditText) findViewById(R.id.searchAlbums);
         searchArtists = (EditText) findViewById(R.id.searchArtists);
@@ -729,22 +721,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private static final String[] MIX_NAMES = {"常听 Mix", "新歌 Mix", "随机 Mix"};
     private static final String[] MIX_KICKERS = {"常听 · MIX", "最近添加 · MIX", "随机 · MIX"};
 
-    private void wireListenPage() {
-        View c = findViewById(R.id.listenContinueCard);
-        if (c != null) c.setOnClickListener(new View.OnClickListener(){ public void onClick(View v){ continueListening(); }});
-        if (listenContinueCover != null) listenContinueCover.setRotation(-2.2f);
-    }
-
-    private void continueListening() {
-        if (svc == null || listenContinueTrack == null) { toast("还没有上次播放记录"); return; }
-        int idx = library.tracks.indexOf(listenContinueTrack);
-        if (idx < 0) { toast("上次播放的歌曲已不在曲库中"); return; }
-        svc.setShuffle(false);
-        svc.setQueue(library.tracks, idx);
-        svc.playIndex(idx);
-        if (listenLastPlay != null && listenLastPlay.positionMs > 0) svc.seekTo(listenLastPlay.positionMs);
-    }
-
     /** 为你推荐 3 个 Mix 的曲目列表（0 常听 / 1 新歌 / 2 随机）。 */
     private List<Track> mixTracks(int kind) {
         List<Track> list = new ArrayList<Track>(library.tracks);
@@ -789,21 +765,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     }
 
     private void refreshListen() {
-        if (listenContinueTitle == null) return;
-        listenLastPlay = com.minis.music.data.LastPlay.load(this);
-        listenContinueTrack = null;
-        if (listenLastPlay != null) for (Track t : library.tracks) if (t.path.equals(listenLastPlay.path)) { listenContinueTrack = t; break; }
-        if (listenContinueTrack == null) {
-            listenContinueTitle.setText("还没有播放记录"); listenContinueSub.setText("从下面选一个 Mix 开始聆听"); listenContinueCover.setBitmap(null);
-        } else {
-            Track t = listenContinueTrack;
-            listenContinueTitle.setText(t.displayTitle());
-            String posText = listenLastPlay.positionMs > 0
-                    ? Track.formatDuration(listenLastPlay.positionMs) : "0:00";
-            listenContinueSub.setText(t.displayArtist() + " · " + posText + " / " + Track.formatDuration(t.durationMs));
-            listenContinueCover.setBitmap(null);
-            if (t.hasCover()) com.minis.music.util.CoverStore.load(this, t, Math.round(80*getResources().getDisplayMetrics().density), new com.minis.music.util.CoverStore.Cb(){ public void onCover(Bitmap bmp){ listenContinueCover.setBitmap(bmp); }});
-        }
         renderHomeMixes();
     }
 
