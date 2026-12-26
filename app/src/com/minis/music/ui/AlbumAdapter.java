@@ -72,7 +72,21 @@ public class AlbumAdapter extends BaseAdapter {
         }
 
         name.setText(a.name);
-        artist.setText(a.artist);
+        String sub = a.artist;
+        if (a.count() > 0) sub += " · " + a.count() + " 首";
+        artist.setText(sub);
+
+        // Sona：4 宫格 / 专辑列表右上角无损角标
+        TextView badge = (TextView) v.findViewById(R.id.albumBadge);
+        if (badge != null) {
+            String fmt = losslessFormat(a);
+            if (fmt != null) {
+                badge.setText("无损 · " + fmt);
+                badge.setVisibility(View.VISIBLE);
+            } else {
+                badge.setVisibility(View.GONE);
+            }
+        }
 
         cover.setTag(R.id.cover, a.key);
         cover.setBitmap(null);
@@ -86,6 +100,21 @@ public class AlbumAdapter extends BaseAdapter {
             }
         });
         return v;
+    }
+
+    /** 专辑里只要有一首无损，就返回它的格式（FLAC / WAV / AIFF…），否则 null。 */
+    static String losslessFormat(Album a) {
+        if (a == null || a.tracks == null) return null;
+        for (com.minis.music.data.Track t : a.tracks) {
+            String p = (t.relPath != null && t.relPath.length() > 0) ? t.relPath : t.path;
+            if (p == null) continue;
+            String s = p.toLowerCase(java.util.Locale.US);
+            String[] ext = {".flac", ".wav", ".aiff", ".ape", ".wv", ".dsf", ".dff"};
+            for (String e : ext) {
+                if (s.endsWith(e)) return e.substring(1).toUpperCase(java.util.Locale.US);
+            }
+        }
+        return null;
     }
 
     /** 专辑封面 = 该专辑里第一张有图的曲目的图 */

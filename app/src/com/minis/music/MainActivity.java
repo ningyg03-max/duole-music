@@ -452,9 +452,17 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         ((TextView) findViewById(R.id.tileAlbumsCount)).setText(library.albums.size() + " 张");
         ((TextView) findViewById(R.id.tileSongsCount)).setText(library.tracks.size() + " 首");
         ((TextView) findViewById(R.id.tilePlaylistsCount)).setText(playlists.all().size() + " 个");
+        long totalBytes = 0, totalMs = 0;
+        for (Track t : library.tracks) {
+            totalBytes += Math.max(0, t.size);
+            totalMs += Math.max(0, t.durationMs);
+        }
+        long mins = totalMs / 60000;
+        String durText = mins >= 60 ? (mins / 60) + " 小时 " + (mins % 60) + " 分钟" : mins + " 分钟";
         android.widget.TextView summary = (android.widget.TextView) findViewById(R.id.libSummary);
         if (summary != null) summary.setText("LOCAL LIBRARY  ·  " + library.tracks.size() + " 首歌曲  /  "
-                + library.albums.size() + " 张专辑  /  " + library.artists.size() + " 位艺人  /  "
+                + library.albums.size() + " 张专辑  /  " + library.artists.size() + " 位艺人\n"
+                + humanSize(totalBytes) + "  ·  " + durText + "  ·  "
                 + playlists.all().size() + " 个播放列表");
 
         LinearLayout row = (LinearLayout) findViewById(R.id.recentRow);
