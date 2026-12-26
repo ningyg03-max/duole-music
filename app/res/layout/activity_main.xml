@@ -931,7 +931,7 @@
                             android:textSize="10sp"/>
                     </LinearLayout>
 
-                    <!-- 为你推荐：4 个 Mix 直接展开显示，每个默认展示 3 首歌，不做横向滑动 -->
+                    <!-- 为你推荐：3 个 Mix 直接展开显示，每个默认展示 3 首歌，不做横向滑动 -->
                     <LinearLayout
                         android:id="@+id/listenMixList"
                         android:layout_width="match_parent"

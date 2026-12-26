@@ -726,9 +726,9 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     }
 
     // ------------------------------------------------------------ 聆听 / Mix
-    private static final String[] MIX_NAMES = {"常听 Mix", "新歌 Mix", "无损珍藏", "漫游 Mix"};
-    private static final String[] MIX_KICKERS = {"常听 · MIX", "最近添加 · MIX", "无损 · MIX", "随机 · MIX"};
-    private static final String[] MIX_DESCS = {"最常播放的歌曲", "最近入库的歌曲", "FLAC / WAV / AIFF 高解析", "每次点开都不一样"};
+    private static final String[] MIX_NAMES = {"常听 Mix", "新歌 Mix", "漫游 Mix"};
+    private static final String[] MIX_KICKERS = {"常听 · MIX", "最近添加 · MIX", "随机 · MIX"};
+    private static final String[] MIX_DESCS = {"最常播放的歌曲", "最近入库的歌曲", "每次点开都不一样"};
 
     private void wireListenPage() {
         View c = findViewById(R.id.listenContinueCard);
@@ -746,7 +746,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         if (listenLastPlay != null && listenLastPlay.positionMs > 0) svc.seekTo(listenLastPlay.positionMs);
     }
 
-    /** 为你推荐 4 个 Mix 的曲目列表（0 常听 / 1 新歌 / 2 无损 / 3 漫游）。 */
+    /** 为你推荐 4 个 Mix 的曲目列表（0 常听 / 1 新歌 / 2 漫游）。 */
     private List<Track> mixTracks(int kind) {
         List<Track> list = new ArrayList<Track>(library.tracks);
         if (list.isEmpty()) return list;
@@ -761,10 +761,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
             java.util.Collections.sort(list, new java.util.Comparator<Track>() {
                 public int compare(Track a, Track b) { return Long.compare(b.mtime, a.mtime); }
             });
-        } else if (kind == 2) {
-            List<Track> ll = new ArrayList<Track>();
-            for (Track t : list) if (isLosslessPath(t.path) || isLosslessPath(t.relPath)) ll.add(t);
-            list = ll;
         } else {
             java.util.Collections.shuffle(list, new java.util.Random());
         }
@@ -779,7 +775,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         final int at = Math.max(0, Math.min(startAt, list.size() - 1));
         withSvc(new SvcTask() {
             @Override public void run(PlayerService s) {
-                if (kind == 3) {
+                if (kind == 2) {
                     s.setQueueKeepShuffle(list, at);
                     s.playIndex(0);
                 } else {
@@ -809,14 +805,14 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         renderHomeMixes();
     }
 
-    /** 为你推荐：4 个 Mix 直接展开成卡片，每张默认展示 3 首歌（不做横向滑动）。 */
+    /** 为你推荐：3 个 Mix 直接展开成卡片，每张默认展示 3 首歌（不做横向滑动）。 */
     private void renderHomeMixes() {
         LinearLayout box = (LinearLayout) findViewById(R.id.listenMixList);
         if (box == null) return;
         box.removeAllViews();
         float d = getResources().getDisplayMetrics().density;
-        int[] accents = {getColor(R.color.accent), getColor(R.color.iris), 0xFFCB8B43, getColor(R.color.mint)};
-        for (int kind = 0; kind < 4; kind++) {
+        int[] accents = {getColor(R.color.accent), getColor(R.color.iris), getColor(R.color.mint)};
+        for (int kind = 0; kind < 3; kind++) {
             final List<Track> mix = mixTracks(kind);
             final int k = kind;
 
