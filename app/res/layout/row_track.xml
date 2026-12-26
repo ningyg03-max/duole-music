@@ -2,56 +2,67 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:orientation="horizontal"
-    android:gravity="center_vertical"
-    android:minHeight="62dp"
-    android:layout_marginStart="10dp"
-    android:layout_marginEnd="10dp"
-    android:layout_marginTop="3dp"
-    android:layout_marginBottom="3dp"
-    android:paddingStart="12dp"
-    android:paddingEnd="14dp"
-    android:paddingTop="7dp"
-    android:paddingBottom="7dp"
-    android:background="@drawable/bg_track_row">
-
-    <com.minis.music.ui.CoverView
-        android:id="@+id/cover"
-        android:layout_width="50dp"
-        android:layout_height="50dp"/>
+    android:orientation="vertical"
+    android:background="@drawable/bg_track_flat">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_weight="1"
-        android:layout_marginStart="12dp"
-        android:orientation="vertical">
+        android:minHeight="64dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="20dp"
+        android:paddingEnd="20dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <com.minis.music.ui.CoverView
+            android:id="@+id/cover"
+            android:layout_width="50dp"
+            android:layout_height="50dp"/>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="14dp"
+            android:orientation="vertical">
+
+            <TextView
+                android:id="@+id/title"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/text_primary"
+                android:textSize="16sp"/>
+
+            <TextView
+                android:id="@+id/sub"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp"/>
+        </LinearLayout>
 
         <TextView
-            android:id="@+id/title"
-            android:layout_width="match_parent"
+            android:id="@+id/dur"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"/>
-
-        <TextView
-            android:id="@+id/sub"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:textColor="@color/text_secondary"
-            android:textSize="13sp"/>
+            android:layout_marginStart="10dp"
+            android:fontFamily="monospace"
+            android:textColor="@color/text_tertiary"
+            android:textSize="12sp"/>
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/dur"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="8dp"
-        android:textColor="@color/text_tertiary"
-        android:textSize="12sp"/>
+    <!-- 行间细分隔线：和文字左边缘对齐，不再用卡片之间的空隙 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginStart="84dp"
+        android:layout_marginEnd="20dp"
+        android:background="@color/divider"/>
 </LinearLayout>

@@ -144,7 +144,7 @@ public class TrackRecyclerAdapter extends RecyclerView.Adapter<TrackRecyclerAdap
         Track t = data.get(position);
         boolean playing = t.path.equals(playingPath);
         h.itemView.setBackgroundResource(playing
-                ? R.drawable.bg_track_playing : R.drawable.bg_track_row);
+                ? R.drawable.bg_track_playing_flat : R.drawable.bg_track_flat);
 
         h.title.setText(t.displayTitle());
         h.title.setTextColor(playing ? accent : primary);
@@ -213,7 +213,7 @@ public class TrackRecyclerAdapter extends RecyclerView.Adapter<TrackRecyclerAdap
             Track t = data.get(position);
             boolean playing = t.path.equals(playingPath);
             h.itemView.setBackgroundResource(playing
-                    ? R.drawable.bg_track_playing : R.drawable.bg_track_row);
+                    ? R.drawable.bg_track_playing_flat : R.drawable.bg_track_flat);
             h.title.setTextColor(playing ? accent : primary);
             return;
         }
