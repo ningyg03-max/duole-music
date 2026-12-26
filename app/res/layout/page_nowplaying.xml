@@ -385,7 +385,7 @@
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:gravity="center"
-                    android:text="♡  收藏"
+                    android:text="◉  输出"
                     android:textColor="@color/on_dark_primary"
                     android:textSize="11sp"
                     android:textStyle="bold"/>
@@ -397,6 +397,17 @@
                     android:layout_weight="1"
                     android:gravity="center"
                     android:text="☷  队列"
+                    android:textColor="@color/on_dark_primary"
+                    android:textSize="11sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/npToolMore"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:text="⋯  更多"
                     android:textColor="@color/on_dark_primary"
                     android:textSize="11sp"
                     android:textStyle="bold"/>

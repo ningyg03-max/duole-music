@@ -44,6 +44,9 @@ public class NowPlayingView extends FrameLayout {
 
         /** 点 ☆ 收藏 / 取消收藏 */
         void onToggleFavorite();
+
+        /** 打开正在播放更多菜单 */
+        void onRequestMenu();
     }
 
     private Host host;

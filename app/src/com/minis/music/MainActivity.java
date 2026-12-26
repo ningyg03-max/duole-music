@@ -298,6 +298,11 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
             public void onToggleFavorite() {
                 toggleFavoriteOfCurrent();
             }
+
+            @Override
+            public void onRequestMenu() {
+                showNowPlayingMenu();
+            }
         });
         nowPlaying.setCoverCorner(12f);
         nowPlaying.setCoverShadow(24f);
@@ -843,6 +848,37 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         }
     }
 
+    /** Sona Explore：根据本地曲库流派生成彩色分类卡。 */
+    private void renderExploreGenres() {
+        LinearLayout row = (LinearLayout) findViewById(R.id.exploreGenreRow);
+        if (row == null) return;
+        row.removeAllViews();
+        final java.util.Map<String,Integer> counts = new java.util.LinkedHashMap<String,Integer>();
+        for (Track t : library.tracks) {
+            String g = t.genre == null ? "" : t.genre.trim();
+            if (g.length() == 0 || "未知".equals(g)) continue;
+            counts.put(g, (counts.containsKey(g) ? counts.get(g) : 0) + 1);
+        }
+        List<java.util.Map.Entry<String,Integer>> list = new ArrayList<java.util.Map.Entry<String,Integer>>(counts.entrySet());
+        java.util.Collections.sort(list, new java.util.Comparator<java.util.Map.Entry<String,Integer>>() {
+            public int compare(java.util.Map.Entry<String,Integer> a, java.util.Map.Entry<String,Integer> b) { return Integer.compare(b.getValue(), a.getValue()); }
+        });
+        int[] bgs = {R.drawable.bg_mix_red, R.drawable.bg_mix_blue, R.drawable.bg_mix_gold, R.drawable.bg_mix_violet};
+        float d = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < Math.min(6, list.size()); i++) {
+            final String genre = list.get(i).getKey();
+            TextView card = new TextView(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(116*d), ViewGroup.LayoutParams.MATCH_PARENT);
+            lp.rightMargin = Math.round(8*d); card.setLayoutParams(lp);
+            card.setBackgroundResource(bgs[i % bgs.length]); card.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            card.setPadding(Math.round(12*d),0,Math.round(8*d),0); card.setText(genre + "\n" + list.get(i).getValue() + " 首");
+            card.setTextColor(0xFFFFFFFF); card.setTextSize(11f); card.setTypeface(null, android.graphics.Typeface.BOLD); card.setLineSpacing(3f,1f);
+            card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (searchSongs != null) searchSongs.setText(genre); } });
+            row.addView(card);
+        }
+        row.setVisibility(list.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+
     private void filterSongs(String q) {
         if (songRvAdapter == null) return;
         List<Track> base = new ArrayList<>();
@@ -857,7 +893,8 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         if (k.length() == 0) { songRvAdapter.submit(base); return; }
         List<Track> hits = new ArrayList<>();
         String lower = k.toLowerCase(java.util.Locale.getDefault());
-        for (Track t : base) if (t.displayTitle().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayArtist().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayAlbum().toLowerCase(java.util.Locale.getDefault()).contains(lower)) hits.add(t);
+        for (Track t : base) if (t.displayTitle().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayArtist().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayAlbum().toLowerCase(java.util.Locale.getDefault()).contains(lower)
+                    || (t.genre != null && t.genre.toLowerCase(java.util.Locale.getDefault()).contains(lower))) hits.add(t);
         songRvAdapter.submit(hits);
     }
 
@@ -3453,6 +3490,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         albumAdapter.setData(library.albums);
         artistAdapter.setData(library.artists);
         renderLibrary();
+        renderExploreGenres();
     }
 
     private void applyScan(int reused, int parsed) {
