@@ -1106,11 +1106,14 @@
         android:id="@+id/mini"
         android:layout_width="match_parent"
         android:layout_height="58dp"
+        android:layout_marginStart="14dp"
+        android:layout_marginEnd="14dp"
+        android:layout_marginBottom="5dp"
         android:orientation="horizontal"
         android:gravity="center_vertical"
         android:paddingStart="10dp"
         android:paddingEnd="6dp"
-        android:background="@color/bg_elev"
+        android:background="@drawable/bg_dock"
         android:visibility="gone">
 
         <com.minis.music.ui.CoverView
