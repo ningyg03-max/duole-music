@@ -1060,6 +1060,7 @@ public class PlayerService extends Service {
     private boolean autoPlayNext() {
         try {
             if (current == null || library == null || library.tracks.isEmpty()) return false;
+            if (sleepAfterTrack) return false;
             if (!com.minis.music.data.Prefs.autoplaySimilar(this)) return false;
             java.util.Set<String> played = new java.util.HashSet<String>();
             for (Track t : queue.list()) if (t != null && t.path != null) played.add(t.path);
@@ -1070,11 +1071,6 @@ public class PlayerService extends Service {
             Track n = queue.next();
             if (n == null) return false;
             com.minis.music.util.CrashLog.log("Player", "自动播放相似歌曲 +" + more.size());
-            if (sleepAfterTrack) {
-                sleepAfterTrack = false;
-                play(n); pause();
-                return true;
-            }
             play(n);
             return true;
         } catch (Throwable e) {

@@ -1420,9 +1420,11 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         cover.setTag(R.id.cover, null);
         bg.setTag(R.id.cover, null);
         if (art == null || !art.hasCover()) {
-            bg.setBackgroundColor(getColor(R.color.bg_elev));
+            // 没有封面时直接藏掉 Hero 背景，否则 CoverView 会画一个大音符占位
+            bg.setVisibility(View.GONE);
             return;
         }
+        bg.setVisibility(View.INVISIBLE);
         if (android.os.Build.VERSION.SDK_INT >= 31) {
             bg.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
                     46f, 46f, android.graphics.Shader.TileMode.CLAMP));
@@ -1439,7 +1441,10 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         });
         CoverStore.load(this, art, Math.round(320 * d), new CoverStore.Cb() {
             @Override public void onCover(Bitmap bmp) {
-                if (key != null && key.equals(bg.getTag(R.id.cover))) bg.setBitmap(bmp);
+                if (key != null && key.equals(bg.getTag(R.id.cover))) {
+                    bg.setBitmap(bmp);
+                    if (bmp != null) bg.setVisibility(View.VISIBLE);
+                }
             }
         });
     }
