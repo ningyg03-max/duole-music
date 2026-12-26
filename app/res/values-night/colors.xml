@@ -18,4 +18,7 @@
     <color name="on_dark_tertiary">#73F6F3ED</color>
     <color name="iris">#FF8D7DFF</color>
     <color name="mint">#FF5FE0BC</color>
+    <color name="card_start">#FF20222D</color><color name="card_center">#FF181A23</color><color name="card_end">#FF13151C</color>
+    <color name="pill_start">#FF222229</color><color name="pill_center">#FF1A1A20</color><color name="pill_end">#FF15151A</color>
+    <color name="row_start">#FF1D1D23</color><color name="row_end">#FF16161B</color>
 </resources>

@@ -6,4 +6,7 @@
     <color name="button_text">#FFFFFFFF</color><color name="notif_tint">#FFF8F6F1</color><color name="pl_icon_bg">#1FE94D43</color>
     <color name="on_dark_primary">#FFF6F3ED</color><color name="on_dark_secondary">#B8F6F3ED</color><color name="on_dark_tertiary">#73F6F3ED</color>
     <color name="iris">#FF6858E8</color><color name="mint">#FF17967B</color>
+    <color name="card_start">#FFFFFFFF</color><color name="card_center">#FFFFFDF9</color><color name="card_end">#FFF8F6F1</color>
+    <color name="pill_start">#FFFFFFFF</color><color name="pill_center">#FFF9F7F2</color><color name="pill_end">#FFF2EFE8</color>
+    <color name="row_start">#FFFFFFFF</color><color name="row_end">#FFF8F6F1</color>
 </resources>

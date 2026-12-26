@@ -70,6 +70,8 @@ public class PlayerService extends Service {
     private HiResPlayer hires;
     /** 高解析通路失败时（个别格式解不了）退回 MediaPlayer，保证能出声 */
     private MediaPlayer mp;
+    /** 最近一次扫描出来的曲库（自动播放相似歌曲用），由 MainActivity 通过 patchQueue 注入 */
+    private com.minis.music.data.Library library;
     private boolean usingHiRes = true;
     /** 本次播放是否已经降级过（防止 prepare 失败和 onError 同时触发） */
     private boolean fallbackDone = false;
@@ -828,6 +830,7 @@ public class PlayerService extends Service {
      */
     public void patchQueue(com.minis.music.data.Library lib) {
         if (lib == null) return;
+        this.library = lib;
         try {
             List<Track> cur = queue.list();
             boolean changed = false;
@@ -1041,13 +1044,43 @@ public class PlayerService extends Service {
             com.minis.music.data.PlayStats.save(this, queue.list());
         }
         Track n = queue.advanceAuto();
-        if (n == null) { notifyPlayState(false); updateSession(); return; }
+        if (n == null) {
+            if (autoPlayNext()) return;
+            notifyPlayState(false); updateSession(); return;
+        }
         if (sleepAfterTrack) {
             sleepAfterTrack = false; play(n); pause();
             try { android.widget.Toast.makeText(getApplicationContext(), "睡眠定时：当前歌曲已结束", android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
             return;
         }
         play(n);
+    }
+
+    /** 队列播完时按「自动播放相似歌曲」续上；返回 true 表示已接上并开始播放。 */
+    private boolean autoPlayNext() {
+        try {
+            if (current == null || library == null || library.tracks.isEmpty()) return false;
+            if (!com.minis.music.data.Prefs.autoplaySimilar(this)) return false;
+            java.util.Set<String> played = new java.util.HashSet<String>();
+            for (Track t : queue.list()) if (t != null && t.path != null) played.add(t.path);
+            java.util.List<Track> more = com.minis.music.data.SimilarTracks.pick(
+                    library.tracks, current, played, 12, new java.util.Random());
+            if (more.isEmpty()) return false;
+            for (Track t : more) queue.append(t);
+            Track n = queue.next();
+            if (n == null) return false;
+            com.minis.music.util.CrashLog.log("Player", "自动播放相似歌曲 +" + more.size());
+            if (sleepAfterTrack) {
+                sleepAfterTrack = false;
+                play(n); pause();
+                return true;
+            }
+            play(n);
+            return true;
+        } catch (Throwable e) {
+            com.minis.music.util.CrashLog.soft("autoplay", e);
+            return false;
+        }
     }
 
     public void toggle() {

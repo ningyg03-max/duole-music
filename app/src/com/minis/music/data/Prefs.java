@@ -114,6 +114,17 @@ public final class Prefs {
         prefs(c).edit().putBoolean(KEY_LOUDNESS, on).apply();
     }
 
+    /** 自动播放相似歌曲：队列播完后从本地曲库续播气质接近的歌。默认开。 */
+    private static final String KEY_AUTOPLAY = "autoplay_similar";
+
+    public static boolean autoplaySimilar(Context c) {
+        return prefs(c).getBoolean(KEY_AUTOPLAY, true);
+    }
+
+    public static void setAutoplaySimilar(Context c, boolean on) {
+        prefs(c).edit().putBoolean(KEY_AUTOPLAY, on).apply();
+    }
+
     public static void resetScanDirs(Context c) {
         prefs(c).edit().remove(KEY_DIRS).apply();
     }

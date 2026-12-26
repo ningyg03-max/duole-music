@@ -75,6 +75,8 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private TabBar tabBar;
     private RecyclerView listSongs, queueList, detailRv;
     private TrackRecyclerAdapter detailRvAdapter;
+    private final List<View> detailTrackRows = new ArrayList<View>();
+    private final List<String> detailTrackPaths = new ArrayList<String>();
     private ListView listArtists;
     private TrackRecyclerAdapter songRvAdapter;
     private GridView gridAlbums;
@@ -862,11 +864,12 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         }
     }
 
-    /** Sona Explore：根据本地曲库流派生成彩色分类卡。 */
+    /** Sona Explore：根据本地曲库流派生成 2×3 彩色分类网格。 */
     private void renderExploreGenres() {
-        LinearLayout row = (LinearLayout) findViewById(R.id.exploreGenreRow);
-        if (row == null) return;
-        row.removeAllViews();
+        LinearLayout grid = (LinearLayout) findViewById(R.id.exploreGenreGrid);
+        View wrap = findViewById(R.id.exploreGenreWrap);
+        if (grid == null) return;
+        grid.removeAllViews();
         final java.util.Map<String,Integer> counts = new java.util.LinkedHashMap<String,Integer>();
         for (Track t : library.tracks) {
             String g = t.genre == null ? "" : t.genre.trim();
@@ -877,20 +880,64 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         java.util.Collections.sort(list, new java.util.Comparator<java.util.Map.Entry<String,Integer>>() {
             public int compare(java.util.Map.Entry<String,Integer> a, java.util.Map.Entry<String,Integer> b) { return Integer.compare(b.getValue(), a.getValue()); }
         });
-        int[] bgs = {R.drawable.bg_mix_red, R.drawable.bg_mix_blue, R.drawable.bg_mix_gold, R.drawable.bg_mix_violet};
+        int n = Math.min(6, list.size());
+        if (wrap != null) wrap.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
+        if (n == 0) return;
+        int[] bgs = {R.drawable.bg_mix_red, R.drawable.bg_mix_blue, R.drawable.bg_mix_gold,
+                R.drawable.bg_mix_violet, R.drawable.bg_genre_teal, R.drawable.bg_genre_orange};
         float d = getResources().getDisplayMetrics().density;
-        for (int i = 0; i < Math.min(6, list.size()); i++) {
-            final String genre = list.get(i).getKey();
-            TextView card = new TextView(this);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(116*d), ViewGroup.LayoutParams.MATCH_PARENT);
-            lp.rightMargin = Math.round(8*d); card.setLayoutParams(lp);
-            card.setBackgroundResource(bgs[i % bgs.length]); card.setGravity(android.view.Gravity.CENTER_VERTICAL);
-            card.setPadding(Math.round(12*d),0,Math.round(8*d),0); card.setText(genre + "\n" + list.get(i).getValue() + " 首");
-            card.setTextColor(0xFFFFFFFF); card.setTextSize(11f); card.setTypeface(null, android.graphics.Typeface.BOLD); card.setLineSpacing(3f,1f);
-            card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { if (searchSongs != null) searchSongs.setText(genre); } });
-            row.addView(card);
+        int rows = (n + 1) / 2;
+        for (int r = 0; r < rows; r++) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (r > 0) rlp.topMargin = Math.round(10 * d);
+            row.setLayoutParams(rlp);
+            for (int c = 0; c < 2; c++) {
+                int i = r * 2 + c;
+                if (i >= n) {
+                    View spacer = new View(this);
+                    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, Math.round(74 * d), 1f);
+                    if (c == 1) slp.leftMargin = Math.round(10 * d);
+                    row.addView(spacer, slp);
+                    continue;
+                }
+                final String genre = list.get(i).getKey();
+                LinearLayout tile = new LinearLayout(this);
+                tile.setOrientation(LinearLayout.VERTICAL);
+                tile.setGravity(android.view.Gravity.CENTER_VERTICAL);
+                tile.setBackgroundResource(bgs[i % bgs.length]);
+                tile.setPadding(Math.round(13 * d), 0, Math.round(13 * d), 0);
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, Math.round(74 * d), 1f);
+                if (c == 1) tlp.leftMargin = Math.round(10 * d);
+                TextView name = new TextView(this);
+                name.setText(genre);
+                name.setTextColor(0xFFFFFFFF);
+                name.setTextSize(15f);
+                name.setTypeface(null, android.graphics.Typeface.BOLD);
+                name.setMaxLines(1);
+                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                tile.addView(name, new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+                TextView meta = new TextView(this);
+                meta.setText(list.get(i).getValue() + " 首 · 本地曲库");
+                meta.setTextColor(0xB3FFFFFF);
+                meta.setTextSize(9.5f);
+                meta.setMaxLines(1);
+                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                mlp.topMargin = Math.round(3 * d);
+                tile.addView(meta, mlp);
+                tile.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        if (searchSongs != null) searchSongs.setText(genre);
+                    }
+                });
+                row.addView(tile, tlp);
+            }
+            grid.addView(row);
         }
-        row.setVisibility(list.isEmpty() ? View.GONE : View.VISIBLE);
     }
 
     private void filterSongs(String q) {
@@ -905,6 +952,12 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         else if (songFilterMode == 3) java.util.Collections.sort(base, new java.util.Comparator<Track>() { public int compare(Track a, Track b) { return Integer.compare(b.playCount, a.playCount); } });
         String k = q == null ? "" : q.trim();
         if (k.length() >= 2) { searchHistoryPending = k; searchHistoryHandler.removeCallbacksAndMessages(null); searchHistoryHandler.postDelayed(new Runnable() { public void run() { saveSearchTerm(searchHistoryPending); } }, 900); }
+        View genreWrap = findViewById(R.id.exploreGenreWrap);
+        if (genreWrap != null) {
+            View g = findViewById(R.id.exploreGenreGrid);
+            boolean hasGenres = g instanceof android.view.ViewGroup && ((android.view.ViewGroup) g).getChildCount() > 0;
+            genreWrap.setVisibility(k.length() == 0 && hasGenres ? View.VISIBLE : View.GONE);
+        }
         if (k.length() == 0) { songRvAdapter.submit(base); renderExploreGlobal(base.size(), 0, 0, 0, false); return; }
         List<Track> hits = new ArrayList<Track>(); String lower = k.toLowerCase(java.util.Locale.getDefault());
         for (Track t : base) if (t.displayTitle().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayArtist().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayAlbum().toLowerCase(java.util.Locale.getDefault()).contains(lower) || (t.genre != null && t.genre.toLowerCase(java.util.Locale.getDefault()).contains(lower))) hits.add(t);
@@ -1127,29 +1180,49 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         pageDetail.setVisibility(View.VISIBLE);
         ((TextView) findViewById(R.id.detailTitle)).setText(a.name);
         ((TextView) findViewById(R.id.detailArtist)).setText(a.artist);
-        ((TextView) findViewById(R.id.detailMeta)).setText(
-                a.count() + " 首 · " + a.durationText());
-        CoverView cover = (CoverView) findViewById(R.id.detailCover);
-        cover.setBitmap(null);
-        cover.setTag(R.id.cover, a.key);
-        loadAlbumArt(a, Math.round(200 * getResources().getDisplayMetrics().density), cover);
+        StringBuilder meta = new StringBuilder();
+        Track first = a.cover();
+        if (first != null && first.year > 0) meta.append(first.year).append(" · ");
+        if (first != null && first.genre != null) {
+            String g = first.genre.trim();
+            if (g.length() > 0 && !"未知".equals(g)) meta.append(g).append(" · ");
+        }
+        meta.append(a.count()).append(" 首 · ").append(a.durationText());
+        ((TextView) findViewById(R.id.detailMeta)).setText(meta.toString());
+        renderDetailBadges(a.tracks);
+        loadDetailHero(first, a.key);
+        final Track artTrack = first;
+        View more = findViewById(R.id.detailMore);
+        if (more != null) {
+            more.setVisibility(View.VISIBLE);
+            more.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showDetailMore(a.tracks, artTrack); }
+            });
+        }
 
         fillDetailTracks(a.tracks, "‹ " + a.artist);
+        final List<Track> albumTracks = a.tracks;
         findViewById(R.id.detailPlayAll).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (svc == null) return;
-                svc.setShuffle(false);
-                svc.setQueue(a.tracks, 0);
-                svc.playIndex(0);
+                withSvc(new SvcTask() {
+                    @Override public void run(PlayerService s) {
+                        s.setShuffle(false);
+                        s.setQueue(albumTracks, 0);
+                        s.playIndex(0);
+                    }
+                });
             }
         });
         findViewById(R.id.detailShuffle).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (svc == null) return;
-                svc.setQueueKeepShuffle(a.tracks, 0);
-                svc.playIndex(0);
+                withSvc(new SvcTask() {
+                    @Override public void run(PlayerService s) {
+                        s.setQueueKeepShuffle(albumTracks, shuffleStart(albumTracks.size()));
+                        s.playIndex(0);
+                    }
+                });
                 toast("随机播放这张专辑");
             }
         });
@@ -1160,23 +1233,15 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         detailShowing = true;
         pageDetail.setVisibility(View.VISIBLE);
         ((TextView) findViewById(R.id.detailTitle)).setText(a.name);
-        ((TextView) findViewById(R.id.detailArtist)).setText(a.albums.size() + " 张专辑");
-        ((TextView) findViewById(R.id.detailMeta)).setText(a.tracks.size() + " 首歌");
-        CoverView cover = (CoverView) findViewById(R.id.detailCover);
-        cover.setBitmap(null);
-        Track art = a.cover();
-        if (art != null && art.hasCover()) {
-            final String key = a.name;
-            cover.setTag(R.id.cover, key);
-            // 200dp 是版面上限，但实际取图按 1.3 倍超采样：
-            // 详情页封面是页面视觉焦点，糊一点就很明显
-            int coverPx = Math.round(200 * getResources().getDisplayMetrics().density * 1.3f);
-            CoverStore.load(this, art, coverPx, new CoverStore.Cb() {
-                @Override
-                public void onCover(Bitmap bmp) {
-                    Object tag = cover.getTag(R.id.cover);
-                    if (tag != null && tag.equals(key)) cover.setBitmap(bmp);
-                }
+        ((TextView) findViewById(R.id.detailArtist)).setText(a.albums.size() + " 张专辑 · " + a.tracks.size() + " 首歌");
+        ((TextView) findViewById(R.id.detailMeta)).setText("艺人 · 本地曲库");
+        renderDetailBadges(a.tracks);
+        loadDetailHero(a.cover(), a.name);
+        View moreA = findViewById(R.id.detailMore);
+        if (moreA != null) {
+            moreA.setVisibility(View.VISIBLE);
+            moreA.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showDetailMore(a.tracks, a.cover()); }
             });
         }
         fillDetailTracks(a.tracks, "‹ 艺人");
@@ -1216,51 +1281,185 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         findViewById(R.id.detailRv).setVisibility(View.GONE);
         LinearLayout box = (LinearLayout) findViewById(R.id.detailTracks);
         box.removeAllViews();
+        detailTrackRows.clear();
+        detailTrackPaths.clear();
         LayoutInflater inf = LayoutInflater.from(this);
         for (int i = 0; i < tracks.size(); i++) {
             final Track t = tracks.get(i);
-            View row = inf.inflate(R.layout.row_track, box, false);
-            ((TextView) row.findViewById(R.id.title)).setText(t.displayTitle());
-            ((TextView) row.findViewById(R.id.sub)).setText(t.displayArtist());
-            ((TextView) row.findViewById(R.id.dur)).setText(
+            View row = inf.inflate(R.layout.row_detail_track, box, false);
+            ((TextView) row.findViewById(R.id.detailRowTitle)).setText(t.displayTitle());
+            String fmt = trackFormat(t);
+            String sub = t.displayArtist();
+            if (fmt.length() > 0) sub += " · " + fmt;
+            ((TextView) row.findViewById(R.id.detailRowSub)).setText(sub);
+            ((TextView) row.findViewById(R.id.detailRowDur)).setText(
                     Track.formatDuration(t.durationMs));
-            CoverView cv = (CoverView) row.findViewById(R.id.cover);
-            int px = Math.round(50 * getResources().getDisplayMetrics().density);
-            cv.setTag(R.id.cover, t.path);
-            cv.setBitmap(null);
-            if (t.hasCover()) {
-                final CoverView target = cv;
-                final String key = t.path;
-                CoverStore.load(this, t, px, new CoverStore.Cb() {
-                    @Override
-                    public void onCover(Bitmap bmp) {
-                        Object tag = target.getTag(R.id.cover);
-                        if (tag != null && tag.equals(key)) target.setBitmap(bmp);
-                    }
-                });
-            }
-            final Track rowTrack = t;
+            final int idx = i;
             row.setOnLongClickListener(new View.OnLongClickListener() {
                 @Override
                 public boolean onLongClick(View v) {
-                    showTrackMenu(rowTrack);
+                    showTrackMenu(t);
                     return true;
                 }
             });
-            final int idx = i;
             row.setOnClickListener(new View.OnClickListener() {
                 @Override
                 public void onClick(View v) {
-                    if (svc == null) return;
-                    svc.setShuffle(false);
-                    svc.setQueue(tracks, idx);
-                    svc.playIndex(idx);
+                    withSvc(new SvcTask() {
+                        @Override public void run(PlayerService s) {
+                            s.setShuffle(false);
+                            s.setQueue(tracks, idx);
+                            s.playIndex(idx);
+                        }
+                    });
                 }
             });
             box.addView(row);
+            detailTrackRows.add(row);
+            detailTrackPaths.add(t.path == null ? "" : t.path);
         }
+        refreshDetailTrackRows();
         ScrollView sc = (ScrollView) findViewById(R.id.detailScroll);
         if (sc != null) sc.scrollTo(0, 0);
+    }
+
+    /** 当前播放曲目在专辑/艺人曲目列表中的高亮（跟播放状态同步）。 */
+    private void refreshDetailTrackRows() {
+        if (detailTrackRows.isEmpty()) return;
+        String cur = (svc != null && svc.current() != null) ? svc.current().path : "";
+        boolean playing = svc != null && svc.isPlaying();
+        int accent = getColor(R.color.accent);
+        int primary = getColor(R.color.text_primary);
+        int tertiary = getColor(R.color.text_tertiary);
+        for (int i = 0; i < detailTrackRows.size(); i++) {
+            View row = detailTrackRows.get(i);
+            boolean active = cur != null && cur.length() > 0 && cur.equals(detailTrackPaths.get(i));
+            row.setBackgroundResource(active
+                    ? R.drawable.bg_detail_track_playing : R.drawable.bg_detail_track);
+            TextView num = (TextView) row.findViewById(R.id.detailIndex);
+            num.setText(active ? (playing ? "♫" : "❚❚") : String.format(java.util.Locale.US, "%02d", i + 1));
+            num.setTextColor(active ? accent : tertiary);
+            ((TextView) row.findViewById(R.id.detailRowTitle)).setTextColor(active ? accent : primary);
+        }
+    }
+
+    /** Sona 专辑/艺人徽标：无损 / 格式 / 本地曲库。 */
+    private void renderDetailBadges(List<Track> tracks) {
+        LinearLayout box = (LinearLayout) findViewById(R.id.detailBadges);
+        if (box == null || tracks == null) return;
+        box.removeAllViews();
+        int lossless = 0;
+        String fmt = "";
+        for (Track t : tracks) {
+            if (isLosslessPath(t.path) || isLosslessPath(t.relPath)) lossless++;
+            if (fmt.length() == 0) fmt = trackFormat(t);
+        }
+        if (lossless > 0) addDetailBadge(box, "● LOSSLESS", true);
+        if (fmt.length() > 0) addDetailBadge(box, fmt + (lossless > 0 ? "" : " · 本地"), false);
+        addDetailBadge(box, tracks.size() + " 首", false);
+    }
+
+    private void addDetailBadge(LinearLayout box, String text, boolean accent) {
+        float d = getResources().getDisplayMetrics().density;
+        TextView v = new TextView(this);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, Math.round(26 * d));
+        lp.rightMargin = Math.round(7 * d);
+        v.setLayoutParams(lp);
+        v.setBackgroundResource(R.drawable.bg_detail_chip);
+        v.setGravity(android.view.Gravity.CENTER);
+        v.setPadding(Math.round(10 * d), 0, Math.round(10 * d), 0);
+        v.setText(text);
+        v.setTextSize(9.5f);
+        v.setTypeface(null, android.graphics.Typeface.BOLD);
+        v.setLetterSpacing(0.08f);
+        v.setTextColor(getColor(accent ? R.color.accent : R.color.text_secondary));
+        box.addView(v);
+    }
+
+    private static boolean isLosslessPath(String p) {
+        if (p == null) return false;
+        String s = p.toLowerCase(java.util.Locale.US);
+        return s.endsWith(".flac") || s.endsWith(".wav") || s.endsWith(".aiff")
+                || s.endsWith(".ape") || s.endsWith(".wv") || s.endsWith(".dsf")
+                || s.endsWith(".dff");
+    }
+
+    private static String trackFormat(Track t) {
+        if (t == null) return "";
+        String p = (t.relPath != null && t.relPath.length() > 0) ? t.relPath : t.path;
+        if (p == null) return "";
+        String s = p.toLowerCase(java.util.Locale.US);
+        int q = s.indexOf('?');
+        if (q >= 0) s = s.substring(0, q);
+        int i = s.lastIndexOf('.');
+        if (i < 0 || i >= s.length() - 1) return "";
+        String e = s.substring(i + 1);
+        if (e.length() > 5) return "";
+        return e.toUpperCase(java.util.Locale.US);
+    }
+
+    /** 详情页 Hero：封面模糊放大 + 倾斜实体封面。 */
+    private void loadDetailHero(final Track art, final String key) {
+        final CoverView cover = (CoverView) findViewById(R.id.detailCover);
+        final CoverView bg = (CoverView) findViewById(R.id.detailHeroBg);
+        if (cover == null || bg == null) return;
+        cover.setCornerDp(18f);
+        cover.setRotation(-3f);
+        bg.setCornerDp(0f);
+        cover.setBitmap(null);
+        bg.setBitmap(null);
+        cover.setTag(R.id.cover, null);
+        bg.setTag(R.id.cover, null);
+        if (art == null || !art.hasCover()) {
+            bg.setBackgroundColor(getColor(R.color.bg_elev));
+            return;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= 31) {
+            bg.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(
+                    46f, 46f, android.graphics.Shader.TileMode.CLAMP));
+        } else {
+            bg.setAlpha(0.55f);
+        }
+        cover.setTag(R.id.cover, key);
+        bg.setTag(R.id.cover, key);
+        float d = getResources().getDisplayMetrics().density;
+        CoverStore.load(this, art, Math.round(196 * d * 1.3f), new CoverStore.Cb() {
+            @Override public void onCover(Bitmap bmp) {
+                if (key != null && key.equals(cover.getTag(R.id.cover))) cover.setBitmap(bmp);
+            }
+        });
+        CoverStore.load(this, art, Math.round(320 * d), new CoverStore.Cb() {
+            @Override public void onCover(Bitmap bmp) {
+                if (key != null && key.equals(bg.getTag(R.id.cover))) bg.setBitmap(bmp);
+            }
+        });
+    }
+
+    /** 详情页 ⋯ 菜单：批量入队。 */
+    private void showDetailMore(final List<Track> tracks, final Track art) {
+        if (tracks == null || tracks.isEmpty()) return;
+        final String[] items = {"下一首播放全部", "全部添加到队列末尾", "随机播放"};
+        new android.app.AlertDialog.Builder(this)
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        withSvc(new SvcTask() {
+                            @Override public void run(PlayerService s) {
+                                if (which == 0) {
+                                    for (int i = tracks.size() - 1; i >= 0; i--) s.addNext(tracks.get(i));
+                                } else if (which == 1) {
+                                    for (Track t : tracks) s.addToQueueEnd(t);
+                                } else {
+                                    s.setQueueKeepShuffle(tracks, shuffleStart(tracks.size()));
+                                    s.playIndex(0);
+                                }
+                            }
+                        });
+                        if (which == 0) toast("已设为下一首播放：" + tracks.size() + " 首");
+                        else if (which == 1) toast("已添加到队列末尾：" + tracks.size() + " 首");
+                        else toast("随机播放");
+                    }
+                }).show();
     }
 
     private void hideDetail() {
@@ -1667,24 +1866,16 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                 ? (missing + " 首文件已不存在，已自动跳过") : "长按列表可添加歌曲";
         ((TextView) findViewById(R.id.detailMeta)).setText(meta);
 
-        // 封面取第一首
-        CoverView cover = (CoverView) findViewById(R.id.detailCover);
-        cover.setBitmap(null);
-        if (!list.isEmpty()) {
-            Track first = list.get(0);
-            if (first.hasCover()) {
-                final String key = first.path;
-                cover.setTag(R.id.cover, key);
-                int pcoverPx = Math.round(200 * getResources().getDisplayMetrics().density * 1.3f);
-                CoverStore.load(this, first, pcoverPx,
-                        new CoverStore.Cb() {
-                            @Override
-                            public void onCover(Bitmap bmp) {
-                                Object tag = cover.getTag(R.id.cover);
-                                if (tag != null && tag.equals(key)) cover.setBitmap(bmp);
-                            }
-                        });
-            }
+        // 封面取第一首（Hero 模糊背景 + 倾斜封面）
+        Track first = list.isEmpty() ? null : list.get(0);
+        renderDetailBadges(list);
+        loadDetailHero(first, p.name);
+        View moreP = findViewById(R.id.detailMore);
+        if (moreP != null) {
+            moreP.setVisibility(View.VISIBLE);
+            moreP.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showDetailMore(list, first); }
+            });
         }
 
         showPlaylistTrackList(p, list, "‹ 播放列表");
@@ -3395,6 +3586,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         if (!"未知专辑".equals(t.displayAlbum())) sub += " · " + t.displayAlbum();
         miniArtist.setText(sub);
         songRvAdapter.setPlaying(t.path);
+        if (detailShowing) refreshDetailTrackRows();
 
         if (npOpen) {
             nowPlaying.setTrack(t);
@@ -3421,6 +3613,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         Track cur = svc == null ? null : svc.current();
         String path = cur == null ? "" : cur.path;
         songRvAdapter.setPlaying(path);
+        if (detailShowing) refreshDetailTrackRows();
         if (npOpen) nowPlaying.refreshState();
         if (queueOpen) refreshQueue();
     }

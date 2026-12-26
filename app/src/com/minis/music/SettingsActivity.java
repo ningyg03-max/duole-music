@@ -55,19 +55,7 @@ public class SettingsActivity extends Activity {
             }
         });
 
-        View themeBtn = findViewById(R.id.setTheme);
-        if (themeBtn != null) themeBtn.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (android.os.Build.VERSION.SDK_INT >= 31) {
-                    android.app.UiModeManager um = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
-                    boolean dark = (getResources().getConfiguration().uiMode & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
-                    um.setApplicationNightMode(dark ? android.app.UiModeManager.MODE_NIGHT_NO : android.app.UiModeManager.MODE_NIGHT_YES);
-                    Toast.makeText(SettingsActivity.this, dark ? "已切换为 Soft Daylight" : "已切换为 Dark Studio", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(SettingsActivity.this, "系统版本不支持应用内主题切换", Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
+        wireAppearance();
         findViewById(R.id.setRescan).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -204,6 +192,26 @@ public class SettingsActivity extends Activity {
                         Prefs.setLoudnessNorm(SettingsActivity.this, on);
                         loud.setChecked(on);
                         loudHint.setText(loudHintText(on));
+                    }
+                });
+            }
+        }
+
+        // ---------------------------------------------------------- 自动播放相似歌曲
+        final CheckBox autoplay = (CheckBox) findViewById(R.id.setAutoplay);
+        final TextView autoplayHint = (TextView) findViewById(R.id.setAutoplayHint);
+        if (autoplay != null) {
+            autoplay.setChecked(Prefs.autoplaySimilar(this));
+            if (autoplayHint != null) autoplayHint.setText(autoplayHintText(Prefs.autoplaySimilar(this)));
+            View row = findViewById(R.id.setAutoplayRow);
+            if (row != null) {
+                row.setOnClickListener(new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        boolean on = !Prefs.autoplaySimilar(SettingsActivity.this);
+                        Prefs.setAutoplaySimilar(SettingsActivity.this, on);
+                        autoplay.setChecked(on);
+                        if (autoplayHint != null) autoplayHint.setText(autoplayHintText(on));
                     }
                 });
             }
@@ -572,9 +580,62 @@ public class SettingsActivity extends Activity {
 
 
     /** 方案 A：设置项使用渐变圆角卡片，而不是散落的纯文本行。 */
+    private boolean isNightMode() {
+        return (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+    }
+
+    private void wireAppearance() {
+        final View themeBtn = findViewById(R.id.setTheme);
+        if (themeBtn != null) themeBtn.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { applyNightMode(!isNightMode()); }
+        });
+        View dark = findViewById(R.id.setThemeDarkCard);
+        if (dark != null) dark.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { applyNightMode(true); }
+        });
+        View light = findViewById(R.id.setThemeLightCard);
+        if (light != null) light.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { applyNightMode(false); }
+        });
+        renderThemeCards();
+    }
+
+    /** 当前选中的主题预览卡加强调描边。 */
+    private void renderThemeCards() {
+        boolean dark = isNightMode();
+        View d = findViewById(R.id.setThemeDarkCard);
+        View l = findViewById(R.id.setThemeLightCard);
+        if (d != null) d.setBackgroundResource(dark
+                ? R.drawable.bg_theme_dark_sel : R.drawable.bg_theme_dark_card);
+        if (l != null) l.setBackgroundResource(dark
+                ? R.drawable.bg_theme_light_card : R.drawable.bg_theme_light_sel);
+    }
+
+    private void applyNightMode(boolean dark) {
+        if (android.os.Build.VERSION.SDK_INT < 31) {
+            Toast.makeText(this, "系统版本不支持应用内主题切换", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (dark == isNightMode()) return;
+        android.app.UiModeManager um = (android.app.UiModeManager) getSystemService(UI_MODE_SERVICE);
+        um.setApplicationNightMode(dark
+                ? android.app.UiModeManager.MODE_NIGHT_YES
+                : android.app.UiModeManager.MODE_NIGHT_NO);
+        Toast.makeText(this, dark ? "已切换为 Dark Studio" : "已切换为 Soft Daylight",
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private String autoplayHintText(boolean on) {
+        return on ? "队列播完后，自动从本地曲库续播同艺人 / 同风格的歌"
+                : "关闭：播完队列最后一首后停止";
+    }
+
     private void styleSchemeACards() {
         int[] cards = {R.id.setStats, R.id.setStorageRow, R.id.setLoudnessRow,
-                R.id.setBackupRow, R.id.setExportLog, R.id.setRescan, R.id.setAbout};
+                R.id.setAutoplayRow, R.id.setBackupRow, R.id.setExportLog,
+                R.id.setRescan, R.id.setAbout};
         for (int id : cards) {
             View v = findViewById(id);
             if (v != null) v.setBackgroundResource(R.drawable.bg_card);

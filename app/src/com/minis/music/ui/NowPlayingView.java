@@ -1038,6 +1038,13 @@ public class NowPlayingView extends FrameLayout {
             g.setStroke(Math.round(3 * getResources().getDisplayMetrics().density), accent);
             play.setBackground(g);
         }
+        // Sona：封面同源光晕 —— Android 9+ 用专辑主色渲染投影。
+        if (android.os.Build.VERSION.SDK_INT >= 28 && cover != null) {
+            float d = getResources().getDisplayMetrics().density;
+            cover.setElevation(14 * d);
+            cover.setOutlineSpotShadowColor(accent);
+            cover.setOutlineAmbientShadowColor(ColorPicker.withAlpha(accent, 0xCC));
+        }
         applyLyricsScrim(lyricsMode);
     }
 

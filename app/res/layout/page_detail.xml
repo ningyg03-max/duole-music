@@ -1,135 +1,173 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:orientation="vertical"
     android:background="@color/bg">
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp">
-
-        <TextView
-            android:id="@+id/detailBack"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:paddingStart="12dp"
-            android:paddingEnd="16dp"
-            android:text="‹ 返回"
-            android:textColor="@color/accent"
-            android:textSize="16sp"/>
-
-        <TextView
-            android:id="@+id/detailHeaderTitle"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:gravity="center"
-            android:maxLines="1"
-            android:ellipsize="end"
-            android:alpha="0"
-            android:text=""
-            android:textColor="@color/text_primary"
-            android:textSize="16sp"
-            android:textStyle="bold"/>
-    </LinearLayout>
 
     <ScrollView
         android:id="@+id/detailScroll"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:scrollbars="none"
-        android:clipToPadding="false">
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingBottom="24dp">
+            android:paddingBottom="28dp">
 
-            <com.minis.music.ui.CoverView
-                android:id="@+id/detailCover"
-                android:layout_width="216dp"
-                android:layout_height="216dp"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginTop="8dp"/>
+            <!-- Hero：模糊封面 → 渐变 → 倾斜实体封面 -->
+            <FrameLayout
+                android:id="@+id/detailHero"
+                android:layout_width="match_parent"
+                android:layout_height="304dp">
+
+                <com.minis.music.ui.CoverView
+                    android:id="@+id/detailHeroBg"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:alpha="0.86"/>
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_detail_hero_fade"/>
+
+                <com.minis.music.ui.CoverView
+                    android:id="@+id/detailCover"
+                    android:layout_width="196dp"
+                    android:layout_height="196dp"
+                    android:layout_gravity="center_horizontal|bottom"
+                    android:layout_marginBottom="16dp"
+                    android:elevation="10dp"
+                    android:rotation="-3"/>
+
+                <TextView
+                    android:id="@+id/detailHeaderTitle"
+                    android:layout_width="match_parent"
+                    android:layout_height="44dp"
+                    android:layout_gravity="top"
+                    android:alpha="0"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:text=""
+                    android:textColor="@color/text_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold"/>
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/detailTitle"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:gravity="center"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:textColor="@color/text_primary"
-                android:textSize="29sp"
+                android:layout_marginTop="14dp"
+                android:ellipsize="end"
                 android:fontFamily="serif"
-                android:textStyle="italic"
-                android:letterSpacing="-0.025"/>
+                android:letterSpacing="-0.025"
+                android:maxLines="2"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:textColor="@color/text_primary"
+                android:textSize="30sp"
+                android:textStyle="italic"/>
 
             <TextView
                 android:id="@+id/detailArtist"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
-                android:gravity="center"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
                 android:textColor="@color/accent"
-                android:textSize="14sp"
+                android:textSize="15sp"
                 android:textStyle="bold"/>
 
             <TextView
                 android:id="@+id/detailMeta"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:gravity="center"
-                android:paddingStart="24dp"
-                android:paddingEnd="24dp"
-                android:textColor="@color/text_tertiary"
+                android:layout_marginTop="4dp"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:textColor="@color/text_secondary"
                 android:textSize="12sp"/>
+
+            <LinearLayout
+                android:id="@+id/detailBadges"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"/>
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:layout_marginBottom="6dp"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp">
+                android:paddingStart="18dp"
+                android:paddingEnd="18dp">
 
                 <TextView
                     android:id="@+id/detailPlayAll"
                     android:layout_width="0dp"
-                    android:layout_height="44dp"
+                    android:layout_height="50dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_primary_rounded"
+                    android:background="@drawable/bg_detail_play"
                     android:gravity="center"
-                    android:text="播放"
-                    android:textColor="@color/button_text"
-                    android:textSize="15sp"
+                    android:text="▶  播放"
+                    android:textColor="@color/bg"
+                    android:textSize="16sp"
                     android:textStyle="bold"/>
 
                 <TextView
                     android:id="@+id/detailShuffle"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
+                    android:layout_width="wrap_content"
+                    android:layout_height="50dp"
                     android:layout_marginStart="10dp"
-                    android:background="@drawable/bg_secondary_rounded"
+                    android:background="@drawable/bg_detail_action"
                     android:gravity="center"
-                    android:text="随机播放"
+                    android:minWidth="52dp"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="14dp"
+                    android:text="随机"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp"/>
+                    android:textSize="14sp"
+                    android:textStyle="bold"/>
+
+                <TextView
+                    android:id="@+id/detailMore"
+                    android:layout_width="50dp"
+                    android:layout_height="50dp"
+                    android:layout_marginStart="10dp"
+                    android:background="@drawable/bg_detail_action"
+                    android:gravity="center"
+                    android:text="⋯"
+                    android:textColor="@color/text_primary"
+                    android:textSize="20sp"/>
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/detailSectionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="20dp"
+                android:layout_marginBottom="6dp"
+                android:letterSpacing="0.14"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:text="曲目 · TRACKS"
+                android:textColor="@color/text_secondary"
+                android:textSize="10sp"
+                android:textStyle="bold"/>
 
             <LinearLayout
                 android:id="@+id/detailTracks"
@@ -137,22 +175,35 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical"/>
 
-            <!-- 播放列表详情的曲目列表。
-                 在 ScrollView 里必须给**固定高度**：
-                 wrap_content 会把整块铺开（列表自己不滚，外层也滚不动）；
-                 0dp+weight 在 ScrollView 里拿不到"剩余空间"。
-                 这里用代码按屏幕高度设一个具体值（见 showPlaylistTrackList），
-                 并保留 nestedScrollingEnabled=true 让它自己能滚。 -->
+            <!-- 播放列表详情的曲目列表（可拖动排序）。
+                 在 ScrollView 里必须给固定高度，代码里按屏幕高度设置。 -->
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/detailRv"
                 android:layout_width="match_parent"
                 android:layout_height="400dp"
-                android:visibility="gone"
                 android:nestedScrollingEnabled="true"
+                android:overScrollMode="never"
                 android:scrollbars="none"
-                android:overScrollMode="never"/>
-
-
+                android:visibility="gone"/>
         </LinearLayout>
     </ScrollView>
-</LinearLayout>
+
+    <TextView
+        android:id="@+id/detailBack"
+        android:layout_width="wrap_content"
+        android:layout_height="44dp"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="14dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_glass_bar"
+        android:elevation="8dp"
+        android:foreground="?android:attr/selectableItemBackground"
+        android:gravity="center"
+        android:minWidth="44dp"
+        android:paddingStart="14dp"
+        android:paddingEnd="16dp"
+        android:text="‹ 返回"
+        android:textColor="#FFFFFFFF"
+        android:textSize="15sp"
+        android:textStyle="bold"/>
+</FrameLayout>
