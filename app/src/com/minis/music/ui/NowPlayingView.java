@@ -972,7 +972,8 @@ public class NowPlayingView extends FrameLayout {
         if (art == null) {
             bg.setImageDrawable(null);
             // 兜底也用深色：宁可纯黑，也不能在浅色主题下变成白板
-            scrim.setBackgroundColor(0xFF0B0B0F);
+            scrim.setBackgroundColor(0xFF08090D);
+            if (scrubber != null) scrubber.setColors(0x33FFFFFF, 0xFFFF6557);
             return;
         }
         // 44px 而不是 72：图更小 → 放大后更糊 → 与清晰封面的边缘过渡更柔和。
@@ -984,6 +985,8 @@ public class NowPlayingView extends FrameLayout {
         // 避免两处实现慢慢走偏（之前就是因为这里也写了一份，
         // 歌词模式下同样把主题背景色当收尾色，浅色主题就露出白底）
         lastDominant = ColorPicker.dominant(art);
+        // Sona：进度填充跟随当前专辑封面主色。
+        if (scrubber != null) scrubber.setColors(0x33FFFFFF, ColorPicker.darken(lastDominant, 1.45f));
         applyLyricsScrim(lyricsMode);
     }
 

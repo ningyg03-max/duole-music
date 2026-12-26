@@ -88,6 +88,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private Track listenContinueTrack;
     private com.minis.music.data.LastPlay listenLastPlay;
     private int analyticsRange = com.minis.music.data.Analytics.RANGE_WEEK;
+    private int songFilterMode = 0;
     private final android.os.Handler sleepHandler = new android.os.Handler(android.os.Looper.getMainLooper());
     private Runnable sleepRunnable;
     private EditText searchSongs, searchAlbums, searchArtists;
@@ -594,6 +595,18 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         //   另外，用户搜完歌正要挑的时候，搜索框滚走本身就不好用。
         View songsHeader = findViewById(R.id.songsHeader);
         listSongs.setAdapter(songRvAdapter);
+        View.OnClickListener filterClick = new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (v.getId() == R.id.songFilterLossless) songFilterMode = 1;
+                else if (v.getId() == R.id.songFilterRecent) songFilterMode = 2;
+                else if (v.getId() == R.id.songFilterFrequent) songFilterMode = 3;
+                else songFilterMode = 0;
+                updateSongFilterChips();
+                filterSongs(searchSongs == null ? "" : searchSongs.getText().toString());
+            }
+        };
+        int[] chipIds = {R.id.songFilterAll, R.id.songFilterLossless, R.id.songFilterRecent, R.id.songFilterFrequent};
+        for (int id : chipIds) { View c = findViewById(id); if (c != null) c.setOnClickListener(filterClick); }
         // 滚动时用固定大小，省掉每行的 measure 开销
         listSongs.setHasFixedSize(true);
         // ★ 这两个按钮只对「列表里当前显示的歌」生效。
@@ -822,22 +835,29 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         }
     }
 
+    private void updateSongFilterChips() {
+        int[] ids = {R.id.songFilterAll, R.id.songFilterLossless, R.id.songFilterRecent, R.id.songFilterFrequent};
+        for (int i = 0; i < ids.length; i++) {
+            TextView v = (TextView) findViewById(ids[i]);
+            if (v != null) v.setTextColor(getColor(i == songFilterMode ? R.color.accent : R.color.text_secondary));
+        }
+    }
+
     private void filterSongs(String q) {
         if (songRvAdapter == null) return;
-        String k = q == null ? "" : q.trim();
-        if (k.length() == 0) {
-            songRvAdapter.submit(library.tracks);
-            return;
+        List<Track> base = new ArrayList<>();
+        for (Track t : library.tracks) {
+            String p = t.path.toLowerCase(java.util.Locale.US);
+            if (songFilterMode == 1 && !(p.endsWith(".flac") || p.endsWith(".wav") || p.endsWith(".aiff") || p.endsWith(".ape") || p.endsWith(".wv"))) continue;
+            base.add(t);
         }
+        if (songFilterMode == 2) java.util.Collections.sort(base, new java.util.Comparator<Track>() { public int compare(Track a, Track b) { return Long.compare(b.mtime, a.mtime); } });
+        else if (songFilterMode == 3) java.util.Collections.sort(base, new java.util.Comparator<Track>() { public int compare(Track a, Track b) { return Integer.compare(b.playCount, a.playCount); } });
+        String k = q == null ? "" : q.trim();
+        if (k.length() == 0) { songRvAdapter.submit(base); return; }
         List<Track> hits = new ArrayList<>();
         String lower = k.toLowerCase(java.util.Locale.getDefault());
-        for (Track t : library.tracks) {
-            if (t.displayTitle().toLowerCase(java.util.Locale.getDefault()).contains(lower)
-                    || t.displayArtist().toLowerCase(java.util.Locale.getDefault()).contains(lower)
-                    || t.displayAlbum().toLowerCase(java.util.Locale.getDefault()).contains(lower)) {
-                hits.add(t);
-            }
-        }
+        for (Track t : base) if (t.displayTitle().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayArtist().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayAlbum().toLowerCase(java.util.Locale.getDefault()).contains(lower)) hits.add(t);
         songRvAdapter.submit(hits);
     }
 
