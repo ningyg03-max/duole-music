@@ -724,6 +724,29 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         bindMix(R.id.listenMixNew, 1);
         bindMix(R.id.listenMixLossless, 2);
         bindMix(R.id.listenMixRandom, 3);
+        arrangeHomeMixShelf();
+        if (listenContinueCover != null) listenContinueCover.setRotation(-2.2f);
+    }
+
+    /** 将 2×2 Mix 卡片重排成 Sona 150dp 横向货架。 */
+    private void arrangeHomeMixShelf() {
+        LinearLayout c1 = (LinearLayout) findViewById(R.id.listenMixFrequent);
+        LinearLayout c2 = (LinearLayout) findViewById(R.id.listenMixNew);
+        LinearLayout c3 = (LinearLayout) findViewById(R.id.listenMixLossless);
+        LinearLayout c4 = (LinearLayout) findViewById(R.id.listenMixRandom);
+        if (c1 == null || c2 == null || c3 == null || c4 == null) return;
+        LinearLayout row1 = (LinearLayout) c1.getParent(); LinearLayout row2 = (LinearLayout) c3.getParent();
+        if (row1 == null || row2 == null || row1 == row2 || !(row1.getParent() instanceof LinearLayout)) return;
+        LinearLayout content = (LinearLayout) row1.getParent(); int at = content.indexOfChild(row1);
+        row1.removeView(c1); row1.removeView(c2); row2.removeView(c3); row2.removeView(c4);
+        content.removeView(row1); content.removeView(row2);
+        float d = getResources().getDisplayMetrics().density; LinearLayout shelf = new LinearLayout(this); shelf.setOrientation(LinearLayout.HORIZONTAL); shelf.setPadding(Math.round(2*d),0,Math.round(8*d),0);
+        LinearLayout[] cards = {c1,c2,c3,c4};
+        for (int i=0;i<cards.length;i++) { LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Math.round(150*d), Math.round(112*d)); lp.rightMargin = Math.round(10*d); cards[i].setLayoutParams(lp); shelf.addView(cards[i]); }
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this); hs.setHorizontalScrollBarEnabled(false); hs.setClipToPadding(false); hs.addView(shelf, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams hslp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hslp.topMargin = Math.round(10 * d);
+        content.addView(hs, at, hslp);
     }
 
     private void bindMix(int id, final int kind) {
