@@ -726,8 +726,8 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     }
 
     // ------------------------------------------------------------ 聆听 / Mix
-    private static final String[] MIX_NAMES = {"常听 Mix", "新歌 Mix"};
-    private static final String[] MIX_KICKERS = {"常听 · MIX", "最近添加 · MIX"};
+    private static final String[] MIX_NAMES = {"常听 Mix", "新歌 Mix", "随机 Mix"};
+    private static final String[] MIX_KICKERS = {"常听 · MIX", "最近添加 · MIX", "随机 · MIX"};
 
     private void wireListenPage() {
         View c = findViewById(R.id.listenContinueCard);
@@ -745,7 +745,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         if (listenLastPlay != null && listenLastPlay.positionMs > 0) svc.seekTo(listenLastPlay.positionMs);
     }
 
-    /** 为你推荐 2 个 Mix 的曲目列表（0 常听 / 1 新歌）。 */
+    /** 为你推荐 3 个 Mix 的曲目列表（0 常听 / 1 新歌 / 2 随机）。 */
     private List<Track> mixTracks(int kind) {
         List<Track> list = new ArrayList<Track>(library.tracks);
         if (list.isEmpty()) return list;
@@ -756,10 +756,12 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                     return c != 0 ? c : Long.compare(b.lastPlayedAt, a.lastPlayedAt);
                 }
             });
-        } else {
+        } else if (kind == 1) {
             java.util.Collections.sort(list, new java.util.Comparator<Track>() {
                 public int compare(Track a, Track b) { return Long.compare(b.mtime, a.mtime); }
             });
+        } else {
+            java.util.Collections.shuffle(list, new java.util.Random());
         }
         if (kind == 0 && list.size() > 30) list = new ArrayList<Track>(list.subList(0, 30));
         if (kind == 1 && list.size() > 20) list = new ArrayList<Track>(list.subList(0, 20));
@@ -772,9 +774,15 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         final int at = Math.max(0, Math.min(startAt, list.size() - 1));
         withSvc(new SvcTask() {
             @Override public void run(PlayerService s) {
-                s.setShuffle(false);
-                s.setQueue(list, at);
-                s.playIndex(at);
+                if (kind == 2) {
+                    // 随机 Mix：保持随机模式，点哪首就从哪首开始，之后随机播
+                    s.setQueueKeepShuffle(list, at);
+                    s.playIndex(0);
+                } else {
+                    s.setShuffle(false);
+                    s.setQueue(list, at);
+                    s.playIndex(at);
+                }
             }
         });
         toast("已开始播放「" + MIX_NAMES[kind] + "」");
@@ -799,14 +807,14 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         renderHomeMixes();
     }
 
-    /** 为你推荐：2 张紧凑 Mix 卡片，每张默认展示 3 首歌，整页一屏可看完、不用下滑。 */
+    /** 为你推荐：3 张 Mix 卡片（常听 / 新歌 / 随机），每张默认展示 5 首歌。 */
     private void renderHomeMixes() {
         LinearLayout box = (LinearLayout) findViewById(R.id.listenMixList);
         if (box == null) return;
         box.removeAllViews();
         float d = getResources().getDisplayMetrics().density;
-        int[] accents = {getColor(R.color.accent), getColor(R.color.iris)};
-        for (int kind = 0; kind < 2; kind++) {
+        int[] accents = {getColor(R.color.accent), getColor(R.color.iris), getColor(R.color.mint)};
+        for (int kind = 0; kind < 3; kind++) {
             final List<Track> mix = mixTracks(kind);
             final int k = kind;
 
@@ -918,10 +926,15 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                     row.addView(texts);
 
                     TextView dur = new TextView(this);
-                    dur.setText(Track.formatDuration(t.durationMs));
+                    if (kind == 0) {
+                        // 常听 Mix：显示每首歌的播放次数
+                        dur.setText(t.playCount + " 次播放");
+                    } else {
+                        dur.setText(Track.formatDuration(t.durationMs));
+                        dur.setTypeface(android.graphics.Typeface.MONOSPACE);
+                    }
                     dur.setTextColor(getColor(R.color.text_tertiary));
                     dur.setTextSize(10.5f);
-                    dur.setTypeface(android.graphics.Typeface.MONOSPACE);
                     row.addView(dur);
 
                     row.setOnClickListener(new View.OnClickListener() {

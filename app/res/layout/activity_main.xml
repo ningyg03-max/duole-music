@@ -894,17 +894,6 @@
                                 android:textColor="#A6FFFFFF"
                                 android:textSize="10sp"/>
                         </LinearLayout>
-
-                        <TextView
-                            android:id="@+id/listenContinuePlay"
-                            android:layout_width="40dp"
-                            android:layout_height="40dp"
-                            android:background="@drawable/bg_online_cta"
-                            android:gravity="center"
-                            android:paddingStart="2dp"
-                            android:text="▶"
-                            android:textColor="#FF151318"
-                            android:textSize="14sp"/>
                     </LinearLayout>
 
                     <LinearLayout
