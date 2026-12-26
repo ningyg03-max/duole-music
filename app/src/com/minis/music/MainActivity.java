@@ -88,6 +88,8 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private Track listenContinueTrack;
     private com.minis.music.data.LastPlay listenLastPlay;
     private int analyticsRange = com.minis.music.data.Analytics.RANGE_WEEK;
+    private final android.os.Handler sleepHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private Runnable sleepRunnable;
     private EditText searchSongs, searchAlbums, searchArtists;
     private TextView rangeWeek, rangeMonth, rangeAll;
     private List<Track> currentSongs;      // 歌曲页当前显示的列表（用于搜索过滤）
@@ -1582,67 +1584,61 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     /** 播放页 ⋯ 菜单 */
     private void showNowPlayingMenu() {
         final Track cur = svc == null ? null : svc.current();
-        final String[] items = {"添加到播放列表", "编辑歌曲信息", "播放队列",
-                "联网查找歌词/封面", "查看这首歌的专辑"};
+        final String[] items = {"添加到播放列表", "下一首播放", "添加到队列末尾", "播放队列",
+                "睡眠定时", "联网查找歌词/封面", "查看这首歌的专辑"};
         new android.app.AlertDialog.Builder(this)
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface d, int which) {
-                        if (which == 0) {
-                            addToPlaylistDialog(cur);
-                        } else if (which == 1) {
-                            showEditDialog(cur);
-                        } else if (which == 2) {
-                            openQueue();
-                        } else if (which == 3) {
-                            fetchOnline(cur);
-                        } else if (which == 4 && cur != null) {
-                            Album a = findAlbumOf(cur);
-                            if (a != null) {
-                                closeNowPlaying();
-                                openAlbum(a, TAB_ALBUMS);
-                            }
-                        }
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        if (which == 0) addToPlaylistDialog(cur);
+                        else if (which == 1 && svc != null && cur != null) { svc.addNext(cur); toast("已设为下一首播放"); }
+                        else if (which == 2 && svc != null && cur != null) { svc.addToQueueEnd(cur); toast("已添加到队列末尾"); }
+                        else if (which == 3) openQueue();
+                        else if (which == 4) showSleepTimerDialog();
+                        else if (which == 5) fetchOnline(cur);
+                        else if (which == 6 && cur != null) { Album a = findAlbumOf(cur); if (a != null) { closeNowPlaying(); openAlbum(a, TAB_ALBUMS); } }
                     }
-                })
-                .show();
+                }).show();
+    }
+
+    private void showSleepTimerDialog() {
+        String[] opts = {"关闭定时", "15 分钟后暂停", "30 分钟后暂停", "45 分钟后暂停", "60 分钟后暂停"};
+        new android.app.AlertDialog.Builder(this).setTitle("睡眠定时").setItems(opts,
+                new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        if (which == 0) { cancelSleepTimer(); toast("已关闭睡眠定时"); return; }
+                        int min = which * 15;
+                        scheduleSleep(min);
+                    }
+                }).show();
+    }
+
+    private void scheduleSleep(int minutes) {
+        if (svc == null) { toast("播放服务还没准备好"); return; }
+        svc.setSleepTimer(minutes);
+        toast("将在 " + minutes + " 分钟后暂停播放");
+    }
+
+    private void cancelSleepTimer() {
+        if (svc != null) svc.cancelSleepTimer();
+        if (sleepRunnable != null) { sleepHandler.removeCallbacks(sleepRunnable); sleepRunnable = null; }
     }
 
     /** 单曲长按菜单：列表、搜索结果、详情页共用 */
     private void showTrackMenu(final Track t) {
-        final String[] items = {"添加到播放列表", "按歌名查找歌手", "编辑歌曲信息",
-                "播放", "查看这首歌的专辑"};
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(t.displayTitle())
+        final String[] items = {"添加到播放列表", "下一首播放", "添加到队列末尾", "按歌名查找歌手",
+                "编辑歌曲信息", "立即播放", "查看这首歌的专辑"};
+        new android.app.AlertDialog.Builder(this).setTitle(t.displayTitle())
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(android.content.DialogInterface d, int which) {
-                        if (which == 0) {
-                            addToPlaylistDialog(t);
-                        } else if (which == 1) {
-                            lookupArtist(t);
-                        } else if (which == 2) {
-                            showEditDialog(t);
-                        } else if (which == 3) {
-                            if (svc != null) {
-                                svc.setQueue(java.util.Collections.singletonList(t), 0);
-                                svc.playIndex(0);
-                                closeNowPlaying();
-                            }
-                        } else {
-                            Album a = findAlbumOf(t);
-                            if (a != null) {
-                                hideDetail();
-                                tabBar.setSelectedSilently(TAB_ALBUMS);
-                                showTab(TAB_ALBUMS);
-                                openAlbum(a, TAB_ALBUMS);
-                            } else {
-                                toast("找不到这首歌的专辑");
-                            }
-                        }
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        if (which == 0) addToPlaylistDialog(t);
+                        else if (which == 1) { if (svc != null) { svc.addNext(t); toast("已设为下一首播放"); } }
+                        else if (which == 2) { if (svc != null) { svc.addToQueueEnd(t); toast("已添加到队列末尾"); } }
+                        else if (which == 3) lookupArtist(t);
+                        else if (which == 4) showEditDialog(t);
+                        else if (which == 5) { if (svc != null) { svc.setQueue(java.util.Collections.singletonList(t), 0); svc.playIndex(0); closeNowPlaying(); } }
+                        else { Album a = findAlbumOf(t); if (a != null) { hideDetail(); tabBar.setSelectedSilently(TAB_ALBUMS); showTab(TAB_ALBUMS); openAlbum(a, TAB_ALBUMS); } else toast("找不到这首歌的专辑"); }
                     }
-                })
-                .show();
+                }).show();
     }
 
     private int countUnknown() {
@@ -2812,6 +2808,28 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                 });
         helper.attachToRecyclerView(queueList);
 
+        findViewById(R.id.queueTitle).setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                if (svc == null) return true;
+                new android.app.AlertDialog.Builder(MainActivity.this).setTitle("队列操作")
+                        .setItems(new String[]{"清空接下来要播的歌曲"}, new android.content.DialogInterface.OnClickListener() {
+                            @Override public void onClick(android.content.DialogInterface d, int which) {
+                                svc.clearUpcoming(); refreshQueue(); toast("已清空接下来的歌曲");
+                            }
+                        }).show();
+                return true;
+            }
+        });
+        View qClear = findViewById(R.id.queueClear);
+        if (qClear != null) qClear.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (svc != null) { svc.clearUpcoming(); refreshQueue(); toast("已清空接下来的歌曲"); }
+            }
+        });
+        View qSave = findViewById(R.id.queueSave);
+        if (qSave != null) qSave.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { saveQueueAsPlaylist(); }
+        });
         findViewById(R.id.queueClose).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -2854,6 +2872,20 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                 if (!queueOpen) q.setVisibility(View.GONE);
             }
         }).start();
+    }
+
+    private void saveQueueAsPlaylist() {
+        if (svc == null) return;
+        List<Track> list = svc.queue().list();
+        if (list.isEmpty()) { toast("当前队列是空的"); return; }
+        String name = "播放队列 " + new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA).format(new java.util.Date());
+        com.minis.music.data.Playlist pl = playlists.create(name);
+        List<String> paths = new ArrayList<String>();
+        for (Track t : list) paths.add(t.path);
+        pl.addAll(paths);
+        playlists.save(this);
+        refreshPlaylists();
+        toast("已保存为播放列表：" + pl.name);
     }
 
     private void refreshQueue() {
@@ -3425,6 +3457,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     @Override
     protected void onDestroy() {
         alive = false;
+        cancelSleepTimer();
         // 停掉波形动画和歌词滚动，避免它们继续 invalidate 一个已销毁的 View
         try {
             if (nowPlaying != null) nowPlaying.stopTicker();

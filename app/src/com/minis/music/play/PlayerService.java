@@ -127,6 +127,8 @@ public class PlayerService extends Service {
     private AudioManager am;
     private AudioFocusRequest focusRequest;
     private final Queue queue = new Queue();
+    private Runnable sleepTask;
+    private long sleepDeadline;
 
     private Track current;
     private boolean pausedByFocusLoss;
@@ -441,6 +443,55 @@ public class PlayerService extends Service {
             if (d > 0) return d;
         } catch (Exception ignored) {}
         return current == null ? 0 : current.durationMs;
+    }
+
+    /** 下一首播放 */
+    public void addNext(Track t) {
+        queue.insertNext(t);
+        notifyQueueChanged();
+    }
+
+    /** 添加到队列末尾 */
+    public void addToQueueEnd(Track t) {
+        queue.append(t);
+        notifyQueueChanged();
+    }
+
+    /** 清空接下来要播的歌曲，保留当前曲目 */
+    public void clearUpcoming() {
+        if (queue.index() < 0) return;
+        List<Track> keep = new ArrayList<Track>();
+        keep.add(queue.current());
+        int idx = queue.index();
+        queue.setList(keep, 0, false);
+        notifyQueueChanged();
+    }
+
+    /** 睡眠定时：由前台播放服务持有，Activity 退出后仍然有效。 */
+    public void setSleepTimer(final int minutes) {
+        cancelSleepTimer();
+        if (minutes <= 0) return;
+        sleepDeadline = System.currentTimeMillis() + minutes * 60_000L;
+        sleepTask = new Runnable() {
+            @Override public void run() {
+                if (isPlaying()) pause();
+                sleepDeadline = 0;
+                sleepTask = null;
+                try { android.widget.Toast.makeText(getApplicationContext(),
+                        "睡眠定时：已暂停播放", android.widget.Toast.LENGTH_SHORT).show(); } catch (Throwable ignored) {}
+            }
+        };
+        main.postDelayed(sleepTask, minutes * 60_000L);
+    }
+
+    public void cancelSleepTimer() {
+        if (sleepTask != null) main.removeCallbacks(sleepTask);
+        sleepTask = null;
+        sleepDeadline = 0;
+    }
+
+    public long sleepRemainingMs() {
+        return sleepDeadline <= 0 ? 0 : Math.max(0, sleepDeadline - System.currentTimeMillis());
     }
 
     public void playIndex(int i) {
@@ -1635,6 +1686,7 @@ public class PlayerService extends Service {
 
     @Override
     public void onDestroy() {
+        cancelSleepTimer();
         com.minis.music.util.CrashLog.log("Service", "onDestroy 被调用"
                 + (current == null ? "" : " 曲目=" + current.displayTitle()));
         com.minis.music.data.Loudness.setPlaying(false);

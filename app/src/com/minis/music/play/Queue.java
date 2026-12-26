@@ -89,6 +89,24 @@ public class Queue {
     }
 
     /** 用户点「下一首」：即使单曲循环也要换歌 */
+    /** 队列增强：插入到当前歌曲之后。 */
+    public void insertNext(Track t) {
+        if (t == null) return;
+        if (order.isEmpty()) { order.add(t); original.add(t); pos = 0; return; }
+        int at = Math.min(order.size(), Math.max(0, pos + 1));
+        order.add(at, t);
+        int oi = identityIndex(original, current());
+        if (oi >= 0) original.add(Math.min(original.size(), oi + 1), t); else original.add(t);
+    }
+
+    /** 队列增强：添加到队列末尾。 */
+    public void append(Track t) {
+        if (t == null) return;
+        order.add(t);
+        original.add(t);
+        if (pos < 0) pos = 0;
+    }
+
     public Track next() {
         if (order.isEmpty()) return null;
         if (pos + 1 < order.size()) {
