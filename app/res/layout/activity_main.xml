@@ -784,13 +784,13 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingStart="18dp"
-                android:paddingTop="10dp"
+                android:paddingTop="6dp"
                 android:paddingEnd="14dp"
-                android:paddingBottom="6dp">
+                android:paddingBottom="4dp">
 
                 <TextView
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
                     android:background="@drawable/bg_recent_avatar"
                     android:gravity="center"
                     android:text="♪"
@@ -821,7 +821,7 @@
                         android:layout_marginTop="4dp"
                         android:text="找到你的频率"
                         android:textColor="@color/text_primary"
-                        android:textSize="28sp"
+                        android:textSize="26sp"
                         android:fontFamily="serif"
                         android:textStyle="italic"
                         android:letterSpacing="-0.03"/>
@@ -846,16 +846,16 @@
                     <LinearLayout
                         android:id="@+id/listenContinueCard"
                         android:layout_width="match_parent"
-                        android:layout_height="122dp"
+                        android:layout_height="94dp"
                         android:background="@drawable/bg_online_card"
                         android:gravity="center_vertical"
                         android:orientation="horizontal"
-                        android:padding="10dp">
+                        android:padding="7dp">
 
                         <com.minis.music.ui.CoverView
                             android:id="@+id/listenContinueCover"
-                            android:layout_width="78dp"
-                            android:layout_height="78dp"/>
+                            android:layout_width="58dp"
+                            android:layout_height="58dp"/>
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -910,7 +910,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -920,7 +920,7 @@
                             android:layout_weight="1"
                             android:text="为你推荐 · MADE FOR YOU"
                             android:textColor="@color/text_primary"
-                            android:textSize="18sp"
+                            android:textSize="17sp"
                             android:textStyle="bold"/>
 
                         <TextView
@@ -936,7 +936,7 @@
                         android:id="@+id/listenMixList"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_marginTop="6dp"
                         android:orientation="vertical"/>
                 </LinearLayout>
             </ScrollView>

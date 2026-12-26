@@ -727,7 +727,6 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
 
     // ------------------------------------------------------------ 聆听 / Mix
     private static final String[] MIX_NAMES = {"常听 Mix", "新歌 Mix"};
-    private static final String[] MIX_KICKERS = {"常听 · MIX", "最近添加 · MIX"};
 
     private void wireListenPage() {
         View c = findViewById(R.id.listenContinueCard);
@@ -794,7 +793,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                     ? Track.formatDuration(listenLastPlay.positionMs) : "0:00";
             listenContinueSub.setText(t.displayArtist() + " · " + posText + " / " + Track.formatDuration(t.durationMs));
             listenContinueCover.setBitmap(null);
-            if (t.hasCover()) com.minis.music.util.CoverStore.load(this, t, Math.round(80*getResources().getDisplayMetrics().density), new com.minis.music.util.CoverStore.Cb(){ public void onCover(Bitmap bmp){ listenContinueCover.setBitmap(bmp); }});
+            if (t.hasCover()) com.minis.music.util.CoverStore.load(this, t, Math.round(60*getResources().getDisplayMetrics().density), new com.minis.music.util.CoverStore.Cb(){ public void onCover(Bitmap bmp){ listenContinueCover.setBitmap(bmp); }});
         }
         renderHomeMixes();
     }
@@ -813,26 +812,19 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
             card.setBackgroundResource(R.drawable.bg_card);
-            card.setPadding(Math.round(12*d), Math.round(9*d), Math.round(12*d), Math.round(4*d));
+            card.setPadding(Math.round(12*d), Math.round(6*d), Math.round(12*d), Math.round(2*d));
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            clp.topMargin = Math.round(8*d);
+            clp.topMargin = Math.round(6*d);
             card.setLayoutParams(clp);
 
             LinearLayout head = new LinearLayout(this);
             head.setOrientation(LinearLayout.HORIZONTAL);
             head.setGravity(android.view.Gravity.CENTER_VERTICAL);
             LinearLayout titles = new LinearLayout(this);
-            titles.setOrientation(LinearLayout.VERTICAL);
+            titles.setOrientation(LinearLayout.HORIZONTAL);
+            titles.setGravity(android.view.Gravity.CENTER_VERTICAL);
             titles.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-
-            TextView kicker = new TextView(this);
-            kicker.setText(MIX_KICKERS[kind] + " · " + mix.size() + " 首");
-            kicker.setTextColor(accents[kind]);
-            kicker.setTextSize(8.5f);
-            kicker.setTypeface(null, android.graphics.Typeface.BOLD);
-            kicker.setLetterSpacing(0.08f);
-            titles.addView(kicker);
 
             TextView title = new TextView(this);
             title.setText(MIX_NAMES[kind]);
@@ -840,6 +832,16 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
             title.setTextSize(16f);
             title.setTypeface(null, android.graphics.Typeface.BOLD);
             titles.addView(title);
+
+            TextView count = new TextView(this);
+            count.setText("· " + mix.size() + " 首");
+            count.setTextColor(accents[kind]);
+            count.setTextSize(9.5f);
+            count.setTypeface(null, android.graphics.Typeface.BOLD);
+            LinearLayout.LayoutParams cntLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cntLp.leftMargin = Math.round(6*d);
+            titles.addView(count, cntLp);
             head.addView(titles);
 
             TextView playAll = new TextView(this);
@@ -864,7 +866,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                 empty.setPadding(0, Math.round(8*d), 0, Math.round(8*d));
                 card.addView(empty);
             } else {
-                int show = Math.min(3, mix.size());
+                int show = Math.min(5, mix.size());
                 for (int i = 0; i < show; i++) {
                     final Track t = mix.get(i);
                     final int idx = i;
@@ -873,16 +875,16 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                     row.setGravity(android.view.Gravity.CENTER_VERTICAL);
                     row.setBackgroundResource(R.drawable.bg_detail_track);
                     row.setClickable(true);
-                    row.setPadding(0, Math.round(5*d), 0, Math.round(5*d));
+                    row.setPadding(0, Math.round(3*d), 0, Math.round(3*d));
 
                     com.minis.music.ui.CoverView cv = new com.minis.music.ui.CoverView(this);
-                    cv.setLayoutParams(new LinearLayout.LayoutParams(Math.round(34*d), Math.round(34*d)));
-                    cv.setCornerDp(8f);
+                    cv.setLayoutParams(new LinearLayout.LayoutParams(Math.round(30*d), Math.round(30*d)));
+                    cv.setCornerDp(7.5f);
                     if (t.hasCover()) {
                         final String key = t.path;
                         final com.minis.music.ui.CoverView target = cv;
                         cv.setTag(R.id.cover, key);
-                        com.minis.music.util.CoverStore.load(this, t, Math.round(34*d*1.3f),
+                        com.minis.music.util.CoverStore.load(this, t, Math.round(30*d*1.3f),
                                 new com.minis.music.util.CoverStore.Cb() {
                             public void onCover(Bitmap bmp) {
                                 Object tag = target.getTag(R.id.cover);
@@ -895,14 +897,14 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                     LinearLayout texts = new LinearLayout(this);
                     texts.setOrientation(LinearLayout.VERTICAL);
                     LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-                    tlp.leftMargin = Math.round(9*d);
+                    tlp.leftMargin = Math.round(8*d);
                     tlp.rightMargin = Math.round(6*d);
                     texts.setLayoutParams(tlp);
 
                     TextView name = new TextView(this);
                     name.setText(t.displayTitle());
                     name.setTextColor(getColor(R.color.text_primary));
-                    name.setTextSize(13.5f);
+                    name.setTextSize(13f);
                     name.setTypeface(null, android.graphics.Typeface.BOLD);
                     name.setMaxLines(1);
                     name.setEllipsize(android.text.TextUtils.TruncateAt.END);
@@ -911,7 +913,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                     TextView sub = new TextView(this);
                     sub.setText(t.displayArtist());
                     sub.setTextColor(getColor(R.color.text_secondary));
-                    sub.setTextSize(10.5f);
+                    sub.setTextSize(9.5f);
                     sub.setMaxLines(1);
                     sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
                     texts.addView(sub);
@@ -920,7 +922,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
                     TextView dur = new TextView(this);
                     dur.setText(Track.formatDuration(t.durationMs));
                     dur.setTextColor(getColor(R.color.text_tertiary));
-                    dur.setTextSize(10.5f);
+                    dur.setTextSize(9.5f);
                     dur.setTypeface(android.graphics.Typeface.MONOSPACE);
                     row.addView(dur);
 
