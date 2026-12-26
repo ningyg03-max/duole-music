@@ -364,6 +364,7 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         tabBar.setSelectedSilently(navForPage(index));
         resetHeaderOf(index);
         if (index == TAB_ANALYTICS) refreshListen();
+        if (index == TAB_SONGS) filterSongs(searchSongs == null ? "" : searchSongs.getText().toString());
     }
 
     /**
@@ -872,100 +873,17 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
         }
     }
 
-    /** Sona Explore：根据本地曲库流派生成 2×3 彩色分类网格。 */
-    private void renderExploreGenres() {
-        LinearLayout grid = (LinearLayout) findViewById(R.id.exploreGenreGrid);
-        View wrap = findViewById(R.id.exploreGenreWrap);
-        if (grid == null) return;
-        grid.removeAllViews();
-        final java.util.Map<String,Integer> counts = new java.util.LinkedHashMap<String,Integer>();
-        for (Track t : library.tracks) {
-            String g = t.genre == null ? "" : t.genre.trim();
-            if (g.length() == 0 || "未知".equals(g)) continue;
-            counts.put(g, (counts.containsKey(g) ? counts.get(g) : 0) + 1);
-        }
-        List<java.util.Map.Entry<String,Integer>> list = new ArrayList<java.util.Map.Entry<String,Integer>>(counts.entrySet());
-        java.util.Collections.sort(list, new java.util.Comparator<java.util.Map.Entry<String,Integer>>() {
-            public int compare(java.util.Map.Entry<String,Integer> a, java.util.Map.Entry<String,Integer> b) { return Integer.compare(b.getValue(), a.getValue()); }
-        });
-        int n = Math.min(6, list.size());
-        if (wrap != null) wrap.setVisibility(n == 0 ? View.GONE : View.VISIBLE);
-        if (n == 0) return;
-        int[] bgs = {R.drawable.bg_mix_red, R.drawable.bg_mix_blue, R.drawable.bg_mix_gold,
-                R.drawable.bg_mix_violet, R.drawable.bg_genre_teal, R.drawable.bg_genre_orange};
-        float d = getResources().getDisplayMetrics().density;
-        int rows = (n + 1) / 2;
-        for (int r = 0; r < rows; r++) {
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            if (r > 0) rlp.topMargin = Math.round(10 * d);
-            row.setLayoutParams(rlp);
-            for (int c = 0; c < 2; c++) {
-                int i = r * 2 + c;
-                if (i >= n) {
-                    View spacer = new View(this);
-                    LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(0, Math.round(74 * d), 1f);
-                    if (c == 1) slp.leftMargin = Math.round(10 * d);
-                    row.addView(spacer, slp);
-                    continue;
-                }
-                final String genre = list.get(i).getKey();
-                LinearLayout tile = new LinearLayout(this);
-                tile.setOrientation(LinearLayout.VERTICAL);
-                tile.setGravity(android.view.Gravity.CENTER_VERTICAL);
-                tile.setBackgroundResource(bgs[i % bgs.length]);
-                tile.setPadding(Math.round(13 * d), 0, Math.round(13 * d), 0);
-                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(0, Math.round(74 * d), 1f);
-                if (c == 1) tlp.leftMargin = Math.round(10 * d);
-                TextView name = new TextView(this);
-                name.setText(genre);
-                name.setTextColor(0xFFFFFFFF);
-                name.setTextSize(15f);
-                name.setTypeface(null, android.graphics.Typeface.BOLD);
-                name.setMaxLines(1);
-                name.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                tile.addView(name, new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-                TextView meta = new TextView(this);
-                meta.setText(list.get(i).getValue() + " 首 · 本地曲库");
-                meta.setTextColor(0xB3FFFFFF);
-                meta.setTextSize(9.5f);
-                meta.setMaxLines(1);
-                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(
-                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                mlp.topMargin = Math.round(3 * d);
-                tile.addView(meta, mlp);
-                tile.setOnClickListener(new View.OnClickListener() {
-                    public void onClick(View v) {
-                        if (searchSongs != null) searchSongs.setText(genre);
-                    }
-                });
-                row.addView(tile, tlp);
-            }
-            grid.addView(row);
-        }
-    }
-
     private void filterSongs(String q) {
         if (songRvAdapter == null) return;
         List<Track> base = new ArrayList<Track>();
         for (Track t : library.tracks) {
-            String p = t.path.toLowerCase(java.util.Locale.US);
-            if (songFilterMode == 1 && !(p.endsWith(".flac") || p.endsWith(".wav") || p.endsWith(".aiff") || p.endsWith(".ape") || p.endsWith(".wv"))) continue;
+            if (songFilterMode == 1 && !(isLosslessPath(t.path) || isLosslessPath(t.relPath))) continue;
             base.add(t);
         }
         if (songFilterMode == 2) java.util.Collections.sort(base, new java.util.Comparator<Track>() { public int compare(Track a, Track b) { return Long.compare(b.mtime, a.mtime); } });
         else if (songFilterMode == 3) java.util.Collections.sort(base, new java.util.Comparator<Track>() { public int compare(Track a, Track b) { return Integer.compare(b.playCount, a.playCount); } });
         String k = q == null ? "" : q.trim();
         if (k.length() >= 2) { searchHistoryPending = k; searchHistoryHandler.removeCallbacksAndMessages(null); searchHistoryHandler.postDelayed(new Runnable() { public void run() { saveSearchTerm(searchHistoryPending); } }, 900); }
-        View genreWrap = findViewById(R.id.exploreGenreWrap);
-        if (genreWrap != null) {
-            View g = findViewById(R.id.exploreGenreGrid);
-            boolean hasGenres = g instanceof android.view.ViewGroup && ((android.view.ViewGroup) g).getChildCount() > 0;
-            genreWrap.setVisibility(k.length() == 0 && hasGenres ? View.VISIBLE : View.GONE);
-        }
         if (k.length() == 0) { songRvAdapter.submit(base); renderExploreGlobal(base.size(), 0, 0, 0, false); return; }
         List<Track> hits = new ArrayList<Track>(); String lower = k.toLowerCase(java.util.Locale.getDefault());
         for (Track t : base) if (t.displayTitle().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayArtist().toLowerCase(java.util.Locale.getDefault()).contains(lower) || t.displayAlbum().toLowerCase(java.util.Locale.getDefault()).contains(lower) || (t.genre != null && t.genre.toLowerCase(java.util.Locale.getDefault()).contains(lower))) hits.add(t);
@@ -1388,6 +1306,8 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     private static boolean isLosslessPath(String p) {
         if (p == null) return false;
         String s = p.toLowerCase(java.util.Locale.US);
+        int q = s.indexOf('?');
+        if (q >= 0) s = s.substring(0, q);
         return s.endsWith(".flac") || s.endsWith(".wav") || s.endsWith(".aiff")
                 || s.endsWith(".ape") || s.endsWith(".wv") || s.endsWith(".dsf")
                 || s.endsWith(".dff");
@@ -3776,11 +3696,10 @@ public class MainActivity extends Activity implements PlayerService.Listener, Mu
     /** 只刷新界面，不修改/重复持久化仓库状态。 */
     private void refreshLibraryUi() {
         if (songRvAdapter == null) return;
-        songRvAdapter.submit(library.tracks);
         albumAdapter.setData(library.albums);
         artistAdapter.setData(library.artists);
         renderLibrary();
-        renderExploreGenres();
+        filterSongs(searchSongs == null ? "" : searchSongs.getText().toString());
     }
 
     private void applyScan(int reused, int parsed) {
